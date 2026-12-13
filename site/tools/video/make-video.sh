@@ -1,21 +1,24 @@
 #!/bin/bash
 # Render scene.html to an MP4 with a voice track.
-#   make-video.sh VOICE.wav "recognised text" OUT.mp4
+#   make-video.sh VOICE.wav "recognised text" OUT.mp4 TERM.json
+# TERM.json is Claude Code's real screen before and after the paste, captured from a tmux pane
+# (tmux capture-pane -e -p) and converted with ansi2html.py.
 # The wave in the pill follows the voice: one level per 1/30 s, computed here.
 # Requires Node 18+, Chrome and ffmpeg. No npm dependencies.
 set -euo pipefail
 cd "$(dirname "$0")"
-voice=$1 text=$2 out=$3
+voice=$1 text=$2 out=$3 term=$4
 export CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 work=$(mktemp -d "${TMPDIR:-/tmp}/ownscribe-video.XXXXXXXX")
 trap 'rm -r "$work"' EXIT
 ffmpeg -loglevel error -y -i "$voice" -af "highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=11" -ar 48000 -ac 2 "$work/voice.wav"
 ffmpeg -loglevel error -y -i "$voice" -f f32le -ac 1 -ar 16000 "$work/voice.f32"
-node --input-type=module - "$work" "$text" "$PWD/scene.html" <<'JS'
+node --input-type=module - "$work" "$text" "$PWD/scene.html" "$term" <<'JS'
 import { spawn } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-const [work, text, scene] = process.argv.slice(2);
+const [work, text, scene, termFile] = process.argv.slice(2);
+const term = await readFile(termFile, 'utf8');
 
 // Loudness per video frame, scaled so speech fills the wave.
 const pcm = new Float32Array((await readFile(work + '/voice.f32')).buffer.slice(0));
@@ -50,7 +53,7 @@ try {
   ({sessionId} = await send('Target.attachToTarget', {targetId, flatten: true}));
   await send('Emulation.setDeviceMetricsOverride', {width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false});
   await send('Page.addScriptToEvaluateOnNewDocument', {source:
-    `window.LEVELS = ${JSON.stringify(levels)}; window.TEXT = ${JSON.stringify(text)};`});
+    `window.LEVELS = ${JSON.stringify(levels)}; window.TEXT = ${JSON.stringify(text)}; window.TERM = ${term};`});
   await send('Page.enable');
   await send('Page.navigate', {url: pathToFileURL(scene).href});
   await new Promise(r => setTimeout(r, 1200));
