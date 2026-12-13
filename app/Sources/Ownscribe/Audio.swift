@@ -1,0 +1,202 @@
+import AVFoundation
+import CoreAudio
+
+/// Input devices, through Core Audio. A device is remembered by its UID, which survives reconnects.
+enum Microphones {
+    struct Device: Identifiable, Hashable { let id: AudioDeviceID; let uid: String; let name: String }
+
+    static func all() -> [Device] {
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices,
+                                              mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size) == noErr else { return [] }
+        var ids = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &ids) == noErr else { return [] }
+        return ids.compactMap { id in
+            guard hasInput(id), let uid = string(id, kAudioDevicePropertyDeviceUID),
+                  let name = string(id, kAudioObjectPropertyName) else { return nil }
+            return Device(id: id, uid: uid, name: name)
+        }
+    }
+
+    /// The input macOS uses when no microphone is chosen here.
+    static var systemDefault: Device? {
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
+                                              mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var id = AudioDeviceID(0)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &id) == noErr else { return nil }
+        return all().first { $0.id == id }
+    }
+
+    static func device(uid: String) -> Device? { all().first { $0.uid == uid } }
+
+    private static func hasInput(_ id: AudioDeviceID) -> Bool {
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreamConfiguration,
+                                              mScope: kAudioObjectPropertyScopeInput, mElement: kAudioObjectPropertyElementMain)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(id, &addr, 0, nil, &size) == noErr, size > 0 else { return false }
+        let raw = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment)
+        defer { raw.deallocate() }
+        guard AudioObjectGetPropertyData(id, &addr, 0, nil, &size, raw) == noErr else { return false }
+        let list = UnsafeMutableAudioBufferListPointer(raw.assumingMemoryBound(to: AudioBufferList.self))
+        return list.contains { $0.mNumberChannels > 0 }
+    }
+
+    private static func string(_ id: AudioDeviceID, _ selector: AudioObjectPropertySelector) -> String? {
+        var addr = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+                                              mElement: kAudioObjectPropertyElementMain)
+        var value: Unmanaged<CFString>?
+        var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        guard AudioObjectGetPropertyData(id, &addr, 0, nil, &size, &value) == noErr, let value else { return nil }
+        return value.takeRetainedValue() as String
+    }
+}
+
+/// Microphone capture to 16 kHz mono Float32. The engine runs only while recording.
+final class Recorder {
+    private let engine = AVAudioEngine()
+    private let lock = NSLock()
+    private var samples: [Float] = []
+    private var levels: [Float] = []
+    private var converter: AVAudioConverter?
+    private let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
+    private(set) var isRecording = false
+
+    /// Engine work runs here, off the main thread: starting the input takes about half a second.
+    private let queue = DispatchQueue(label: "ownscribe.audio", qos: .userInteractive)
+
+    /// Waiting for the first buffer; guarded by `lock`.
+    private var pendingLive: (() -> Void)?
+
+    /// UID of the microphone to use; nil follows the system's default input. Read when recording starts.
+    var preferredUID: String?
+
+    /// Called on the main thread when the input changed and could not be restarted.
+    var onLost: () -> Void = {}
+
+    init() {
+        // Headsets come and go, and a Bluetooth mic switches profile when opened: the engine stops
+        // on any such change. Pick the new input up and keep recording into the same buffer.
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
+            guard let self else { return }
+            self.queue.async {
+                guard self.isRecording else { return }
+                self.engine.inputNode.removeTap(onBus: 0)
+                do { try self.begin(onLive: nil) } catch {
+                    DispatchQueue.main.async { self.onLost() }
+                }
+            }
+        }
+    }
+
+    /// Starts capture in the background. `onLive` fires on the main thread with the first audio buffer,
+    /// `onError` if the microphone can't start.
+    func start(onLive: @escaping () -> Void, onError: @escaping (Error) -> Void) {
+        guard !isRecording else { return }
+        isRecording = true
+        lock.withLock { samples.removeAll(keepingCapacity: true); levels.removeAll() }
+        queue.async { [self] in
+            do { try begin(onLive: onLive) } catch {
+                engine.inputNode.removeTap(onBus: 0)
+                DispatchQueue.main.async { self.isRecording = false; onError(error) }
+            }
+        }
+    }
+
+    /// On `queue`: tap the current input and run the engine.
+    private func begin(onLive: (() -> Void)?) throws {
+        let input = engine.inputNode
+        // A microphone chosen in the menu. Left alone otherwise (the engine follows the system default),
+        // and only switched when it differs: switching restarts the engine through a configuration change.
+        if let uid = preferredUID, var id = Microphones.device(uid: uid)?.id, let unit = input.audioUnit {
+            var current = AudioDeviceID(0)
+            var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+            AudioUnitGetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &current, &size)
+            if current != id {
+                AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
+                                     &id, UInt32(MemoryLayout<AudioDeviceID>.size))
+            }
+        }
+        let format = input.outputFormat(forBus: 0)
+        converter = AVAudioConverter(from: format, to: target)
+        if let onLive { lock.withLock { pendingLive = onLive } }
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+            guard let self else { return }
+            self.append(buffer)
+            // The first buffer, even if a restart replaced the tap before it came.
+            if let live = self.lock.withLock({ () -> (() -> Void)? in defer { self.pendingLive = nil }; return self.pendingLive }) {
+                DispatchQueue.main.async(execute: live)
+            }
+        }
+        engine.prepare()
+        try engine.start()
+    }
+
+    /// Stops capture and returns everything recorded since `start`. Waits for a start still in progress,
+    /// so the microphone is never left running.
+    func stop() -> [Float] {
+        guard isRecording else { return [] }
+        isRecording = false
+        queue.sync {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+        }
+        return lock.withLock { samples }
+    }
+
+    var count: Int { lock.withLock { samples.count } }
+
+    func slice(_ range: Range<Int>) -> [Float] { lock.withLock { Array(samples[range]) } }
+
+    /// Recent loudness values (0…1), one per ~64 ms buffer.
+    func recentLevels(_ n: Int) -> [Float] {
+        lock.withLock { Array(levels.suffix(n)) }
+    }
+
+    private func append(_ buffer: AVAudioPCMBuffer) {
+        guard let converter else { return }
+        let ratio = target.sampleRate / buffer.format.sampleRate
+        let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 64
+        guard let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { return }
+        var fed = false
+        var error: NSError?
+        converter.convert(to: out, error: &error) { _, status in
+            if fed { status.pointee = .noDataNow; return nil }
+            fed = true
+            status.pointee = .haveData
+            return buffer
+        }
+        guard error == nil, let ch = out.floatChannelData else { return }
+        let chunk = UnsafeBufferPointer(start: ch[0], count: Int(out.frameLength))
+        var sum: Float = 0
+        for x in chunk { sum += x * x }
+        let rms = sqrt(sum / Float(max(chunk.count, 1)))
+        let level = min(1, max(0, (20 * log10(max(rms, 1e-6)) + 55) / 45))  // -55…-10 dBFS -> 0…1
+        lock.withLock {
+            samples.append(contentsOf: chunk)
+            levels.append(level)
+        }
+    }
+}
+
+/// Decode any audio file to 16 kHz mono Float32 (used by the `--transcribe` CLI mode).
+func loadAudioFile(_ url: URL) throws -> [Float] {
+    let file = try AVAudioFile(forReading: url)
+    let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
+    let src = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))!
+    try file.read(into: src)
+    let converter = AVAudioConverter(from: file.processingFormat, to: target)!
+    let capacity = AVAudioFrameCount(Double(file.length) * 16_000 / file.processingFormat.sampleRate) + 1024
+    let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity)!
+    var fed = false
+    var error: NSError?
+    converter.convert(to: out, error: &error) { _, status in
+        if fed { status.pointee = .endOfStream; return nil }
+        fed = true
+        status.pointee = .haveData
+        return src
+    }
+    if let error { throw error }
+    return Array(UnsafeBufferPointer(start: out.floatChannelData![0], count: Int(out.frameLength)))
+}

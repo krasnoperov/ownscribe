@@ -1,0 +1,8 @@
+// Static site: Workers static assets only, no code.
+{
+  "name": "ownscribe-site",
+  "account_id": "2d61278ad8b69df60cde602758926e14",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "not_found_handling": "404-page" },
+  "routes": [{ "pattern": "ownscribe.krasnoperov.me", "custom_domain": true }]
+}

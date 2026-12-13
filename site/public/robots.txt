@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://ownscribe.krasnoperov.me/sitemap.xml

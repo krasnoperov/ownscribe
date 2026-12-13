@@ -1,0 +1,3818 @@
+{
+ "id": "gigaam-v4-rnnt",
+ "title": "GigaAM-v4 RNN-T",
+ "languages": [
+  "ru",
+  "en"
+ ],
+ "license": "MIT",
+ "source": {
+  "repo": "ai-sage/GigaAM-v4",
+  "revision": "180301a192bb45bc2b2ca122e0d4aab24ffe7a96",
+  "files": {
+   "model.safetensors": {
+    "sha256": "2c38690c38edbd9dfc2190f1a2dacdcfbea2a692078457fc145a6034c031840a",
+    "size": 486276070
+   },
+   "e2e_tokenizer.model": {
+    "sha256": "f547bcb38e071694ef1ddb25d9d40c86b4ab88cd0b16ab9fd52f27dd52c48e39",
+    "size": 14686
+   }
+  }
+ },
+ "encoder": {
+  "weightSize": 475222688,
+  "weightSha256": "2fc537711baf7075a50dcdb836fed3ea98c631256cab01a30cf7ce21e995a4fc",
+  "fills": [
+   {
+    "offset": 1408,
+    "length": 288,
+    "tensor": "model.encoder.encoder_embed.conv1.weight",
+    "transpose": false
+   },
+   {
+    "offset": 1792,
+    "length": 32,
+    "tensor": "model.encoder.encoder_embed.conv1.bias",
+    "transpose": false
+   },
+   {
+    "offset": 1920,
+    "length": 9216,
+    "tensor": "model.encoder.encoder_embed.conv2.weight",
+    "transpose": false
+   },
+   {
+    "offset": 11200,
+    "length": 64,
+    "tensor": "model.encoder.encoder_embed.conv2.bias",
+    "transpose": false
+   },
+   {
+    "offset": 11712,
+    "length": 36864,
+    "tensor": "model.encoder.encoder_embed.conv3.weight",
+    "transpose": false
+   },
+   {
+    "offset": 48640,
+    "length": 128,
+    "tensor": "model.encoder.encoder_embed.conv3.bias",
+    "transpose": false
+   },
+   {
+    "offset": 49088,
+    "length": 1152,
+    "tensor": "model.encoder.encoder_embed.convnext.depthwise_conv.weight",
+    "transpose": false
+   },
+   {
+    "offset": 50304,
+    "length": 128,
+    "tensor": "model.encoder.encoder_embed.convnext.depthwise_conv.bias",
+    "transpose": false
+   },
+   {
+    "offset": 50496,
+    "length": 24576,
+    "tensor": "model.encoder.encoder_embed.convnext.pointwise_conv1.weight",
+    "transpose": false
+   },
+   {
+    "offset": 75136,
+    "length": 384,
+    "tensor": "model.encoder.encoder_embed.convnext.pointwise_conv1.bias",
+    "transpose": false
+   },
+   {
+    "offset": 75584,
+    "length": 24576,
+    "tensor": "model.encoder.encoder_embed.convnext.pointwise_conv2.weight",
+    "transpose": false
+   },
+   {
+    "offset": 100224,
+    "length": 128,
+    "tensor": "model.encoder.encoder_embed.convnext.pointwise_conv2.bias",
+    "transpose": false
+   },
+   {
+    "offset": 100416,
+    "length": 1474560,
+    "tensor": "model.encoder.encoder_embed.out.weight",
+    "transpose": false
+   },
+   {
+    "offset": 1575040,
+    "length": 1536,
+    "tensor": "model.encoder.encoder_embed.out.bias",
+    "transpose": false
+   },
+   {
+    "offset": 1576640,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.0.proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 2757952,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 7476608,
+    "length": 6144,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 7482816,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 12201472,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 12203072,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 12204672,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 13384384,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 13390976,
+    "length": 1769472,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 15160512,
+    "length": 2304,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 15162880,
+    "length": 589824,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 15752768,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 15754368,
+    "length": 2359296,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.conv_module.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 18113728,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.conv_module.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 18116864,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.conv_module.weighted_mean.weights",
+    "transpose": false
+   },
+   {
+    "offset": 18118464,
+    "length": 7680,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.conv_module.depthwise_conv.weight",
+    "transpose": false
+   },
+   {
+    "offset": 18126208,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.conv_module.depthwise_conv.bias",
+    "transpose": false
+   },
+   {
+    "offset": 18127808,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.conv_module.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 19307520,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.conv_module.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 19309120,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.feed_forward2.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 24027776,
+    "length": 6144,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.feed_forward2.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 24033984,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.feed_forward2.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 28752640,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.feed_forward2.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 28754240,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.0.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 28755840,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 33474496,
+    "length": 6144,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 33480704,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 38199360,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 38200960,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 38202560,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 39382272,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 39383872,
+    "length": 1769472,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 41153408,
+    "length": 2304,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 41155776,
+    "length": 589824,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 41745664,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 41747264,
+    "length": 2359296,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.conv_module.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 44106624,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.conv_module.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 44109760,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.conv_module.weighted_mean.weights",
+    "transpose": false
+   },
+   {
+    "offset": 44111360,
+    "length": 7680,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.conv_module.depthwise_conv.weight",
+    "transpose": false
+   },
+   {
+    "offset": 44119104,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.conv_module.depthwise_conv.bias",
+    "transpose": false
+   },
+   {
+    "offset": 44120704,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.conv_module.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 45300416,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.conv_module.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 45302016,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.feed_forward2.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 50020672,
+    "length": 6144,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.feed_forward2.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 50026880,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.feed_forward2.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 54745536,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.feed_forward2.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 54747136,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.1.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 54748736,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 59467392,
+    "length": 6144,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 59473600,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 64192256,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 64193856,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 64195456,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 65375168,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 65376768,
+    "length": 1769472,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 67146304,
+    "length": 2304,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 67148672,
+    "length": 589824,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 67738560,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 67740160,
+    "length": 2359296,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.conv_module.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 70099520,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.conv_module.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 70102656,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.conv_module.weighted_mean.weights",
+    "transpose": false
+   },
+   {
+    "offset": 70104256,
+    "length": 7680,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.conv_module.depthwise_conv.weight",
+    "transpose": false
+   },
+   {
+    "offset": 70112000,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.conv_module.depthwise_conv.bias",
+    "transpose": false
+   },
+   {
+    "offset": 70113600,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.conv_module.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 71293312,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.conv_module.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 71294912,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.feed_forward2.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 76013568,
+    "length": 6144,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.feed_forward2.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 76019776,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.feed_forward2.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 80738432,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.feed_forward2.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 80740032,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.2.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 80741632,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 85460288,
+    "length": 6144,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 85466496,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 90185152,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 90186752,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 90188352,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 91368064,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 91369664,
+    "length": 1769472,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 93139200,
+    "length": 2304,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 93141568,
+    "length": 589824,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 93731456,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 93733056,
+    "length": 2359296,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.conv_module.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 96092416,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.conv_module.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 96095552,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.conv_module.weighted_mean.weights",
+    "transpose": false
+   },
+   {
+    "offset": 96097152,
+    "length": 7680,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.conv_module.depthwise_conv.weight",
+    "transpose": false
+   },
+   {
+    "offset": 96104896,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.conv_module.depthwise_conv.bias",
+    "transpose": false
+   },
+   {
+    "offset": 96106496,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.conv_module.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 97286208,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.conv_module.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 97287808,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.feed_forward2.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 102006464,
+    "length": 6144,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.feed_forward2.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 102012672,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.feed_forward2.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 106731328,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.feed_forward2.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 106732928,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.0.layers.3.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 106734528,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.0.proj.weight",
+    "transpose": true
+   },
+   {
+    "offset": 107914240,
+    "length": 3145728,
+    "tensor": "model.encoder.encoder.encoders.1.proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 111062144,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.0.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 119450816,
+    "length": 8192,
+    "tensor": "model.encoder.encoder.encoders.1.layers.0.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 119459072,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.0.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 127847744,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.0.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 127849856,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.0.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 127851968,
+    "length": 2097152,
+    "tensor": "model.encoder.encoder.encoders.1.layers.0.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 129949184,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.0.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 129953856,
+    "length": 3145728,
+    "tensor": "model.encoder.encoder.encoders.1.layers.0.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 133099648,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.1.layers.0.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 133102784,
+    "length": 1048576,
+    "tensor": "model.encoder.encoder.encoders.1.layers.0.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 134151424,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.0.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 134153536,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.0.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 134155648,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.1.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 142544320,
+    "length": 8192,
+    "tensor": "model.encoder.encoder.encoders.1.layers.1.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 142552576,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.1.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 150941248,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.1.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 150943360,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.1.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 150945472,
+    "length": 2097152,
+    "tensor": "model.encoder.encoder.encoders.1.layers.1.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 153042688,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.1.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 153044800,
+    "length": 3145728,
+    "tensor": "model.encoder.encoder.encoders.1.layers.1.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 156190592,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.1.layers.1.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 156193728,
+    "length": 1048576,
+    "tensor": "model.encoder.encoder.encoders.1.layers.1.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 157242368,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.1.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 157244480,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.1.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 157246592,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.2.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 165635264,
+    "length": 8192,
+    "tensor": "model.encoder.encoder.encoders.1.layers.2.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 165643520,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.2.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 174032192,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.2.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 174034304,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.2.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 174036416,
+    "length": 2097152,
+    "tensor": "model.encoder.encoder.encoders.1.layers.2.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 176133632,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.2.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 176135744,
+    "length": 3145728,
+    "tensor": "model.encoder.encoder.encoders.1.layers.2.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 179281536,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.1.layers.2.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 179284672,
+    "length": 1048576,
+    "tensor": "model.encoder.encoder.encoders.1.layers.2.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 180333312,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.2.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 180335424,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.2.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 180337536,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.3.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 188726208,
+    "length": 8192,
+    "tensor": "model.encoder.encoder.encoders.1.layers.3.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 188734464,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.3.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 197123136,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.3.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 197125248,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.3.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 197127360,
+    "length": 2097152,
+    "tensor": "model.encoder.encoder.encoders.1.layers.3.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 199224576,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.3.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 199226688,
+    "length": 3145728,
+    "tensor": "model.encoder.encoder.encoders.1.layers.3.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 202372480,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.1.layers.3.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 202375616,
+    "length": 1048576,
+    "tensor": "model.encoder.encoder.encoders.1.layers.3.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 203424256,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.3.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 203426368,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.3.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 203428480,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.4.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 211817152,
+    "length": 8192,
+    "tensor": "model.encoder.encoder.encoders.1.layers.4.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 211825408,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.4.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 220214080,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.4.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 220216192,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.4.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 220218304,
+    "length": 2097152,
+    "tensor": "model.encoder.encoder.encoders.1.layers.4.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 222315520,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.4.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 222317632,
+    "length": 3145728,
+    "tensor": "model.encoder.encoder.encoders.1.layers.4.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 225463424,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.1.layers.4.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 225466560,
+    "length": 1048576,
+    "tensor": "model.encoder.encoder.encoders.1.layers.4.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 226515200,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.4.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 226517312,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.4.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 226519424,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.5.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 234908096,
+    "length": 8192,
+    "tensor": "model.encoder.encoder.encoders.1.layers.5.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 234916352,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.5.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 243305024,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.5.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 243307136,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.5.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 243309248,
+    "length": 2097152,
+    "tensor": "model.encoder.encoder.encoders.1.layers.5.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 245406464,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.5.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 245408576,
+    "length": 3145728,
+    "tensor": "model.encoder.encoder.encoders.1.layers.5.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 248554368,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.1.layers.5.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 248557504,
+    "length": 1048576,
+    "tensor": "model.encoder.encoder.encoders.1.layers.5.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 249606144,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.5.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 249608256,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.5.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 249610368,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.6.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 257999040,
+    "length": 8192,
+    "tensor": "model.encoder.encoder.encoders.1.layers.6.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 258007296,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.6.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 266395968,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.6.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 266398080,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.6.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 266400192,
+    "length": 2097152,
+    "tensor": "model.encoder.encoder.encoders.1.layers.6.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 268497408,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.6.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 268499520,
+    "length": 3145728,
+    "tensor": "model.encoder.encoder.encoders.1.layers.6.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 271645312,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.1.layers.6.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 271648448,
+    "length": 1048576,
+    "tensor": "model.encoder.encoder.encoders.1.layers.6.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 272697088,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.6.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 272699200,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.6.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 272701312,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.7.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 281089984,
+    "length": 8192,
+    "tensor": "model.encoder.encoder.encoders.1.layers.7.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 281098240,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.7.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 289486912,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.7.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 289489024,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.7.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 289491136,
+    "length": 2097152,
+    "tensor": "model.encoder.encoder.encoders.1.layers.7.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 291588352,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.7.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 291590464,
+    "length": 3145728,
+    "tensor": "model.encoder.encoder.encoders.1.layers.7.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 294736256,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.1.layers.7.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 294739392,
+    "length": 1048576,
+    "tensor": "model.encoder.encoder.encoders.1.layers.7.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 295788032,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.7.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 295790144,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.7.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 295792256,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.8.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 304180928,
+    "length": 8192,
+    "tensor": "model.encoder.encoder.encoders.1.layers.8.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 304189184,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.8.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 312577856,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.8.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 312579968,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.8.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 312582080,
+    "length": 2097152,
+    "tensor": "model.encoder.encoder.encoders.1.layers.8.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 314679296,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.8.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 314681408,
+    "length": 3145728,
+    "tensor": "model.encoder.encoder.encoders.1.layers.8.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 317827200,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.1.layers.8.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 317830336,
+    "length": 1048576,
+    "tensor": "model.encoder.encoder.encoders.1.layers.8.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 318878976,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.8.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 318881088,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.8.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 318883200,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.9.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 327271872,
+    "length": 8192,
+    "tensor": "model.encoder.encoder.encoders.1.layers.9.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 327280128,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.9.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 335668800,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.9.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 335670912,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.9.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 335673024,
+    "length": 2097152,
+    "tensor": "model.encoder.encoder.encoders.1.layers.9.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 337770240,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.9.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 337772352,
+    "length": 3145728,
+    "tensor": "model.encoder.encoder.encoders.1.layers.9.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 340918144,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.1.layers.9.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 340921280,
+    "length": 1048576,
+    "tensor": "model.encoder.encoder.encoders.1.layers.9.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 341969920,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.9.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 341972032,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.9.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 341974144,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.10.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 350362816,
+    "length": 8192,
+    "tensor": "model.encoder.encoder.encoders.1.layers.10.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 350371072,
+    "length": 8388608,
+    "tensor": "model.encoder.encoder.encoders.1.layers.10.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 358759744,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.10.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 358761856,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.10.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 358763968,
+    "length": 2097152,
+    "tensor": "model.encoder.encoder.encoders.1.layers.10.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 360861184,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.10.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 360863296,
+    "length": 3145728,
+    "tensor": "model.encoder.encoder.encoders.1.layers.10.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 364009088,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.1.layers.10.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 364012224,
+    "length": 1048576,
+    "tensor": "model.encoder.encoder.encoders.1.layers.10.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 365060864,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.10.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 365062976,
+    "length": 2048,
+    "tensor": "model.encoder.encoder.encoders.1.layers.10.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 365065088,
+    "length": 3145728,
+    "tensor": "model.encoder.encoder.encoders.1.proj.weight",
+    "transpose": true
+   },
+   {
+    "offset": 368214016,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.2.proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 369393728,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 374112384,
+    "length": 6144,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 374118592,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 378837248,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 378838848,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 378840448,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 380020160,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 380021760,
+    "length": 1769472,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 381791296,
+    "length": 2304,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 381793664,
+    "length": 589824,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 382383552,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 382385152,
+    "length": 2359296,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.conv_module.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 384744512,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.conv_module.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 384747648,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.conv_module.weighted_mean.weights",
+    "transpose": false
+   },
+   {
+    "offset": 384749248,
+    "length": 7680,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.conv_module.depthwise_conv.weight",
+    "transpose": false
+   },
+   {
+    "offset": 384756992,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.conv_module.depthwise_conv.bias",
+    "transpose": false
+   },
+   {
+    "offset": 384758592,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.conv_module.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 385938304,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.conv_module.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 385939904,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.feed_forward2.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 390658560,
+    "length": 6144,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.feed_forward2.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 390664768,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.feed_forward2.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 395383424,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.feed_forward2.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 395385024,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.0.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 395386624,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 400105280,
+    "length": 6144,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 400111488,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 404830144,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 404831744,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 404833344,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 406013056,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 406014656,
+    "length": 1769472,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 407784192,
+    "length": 2304,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 407786560,
+    "length": 589824,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 408376448,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 408378048,
+    "length": 2359296,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.conv_module.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 410737408,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.conv_module.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 410740544,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.conv_module.weighted_mean.weights",
+    "transpose": false
+   },
+   {
+    "offset": 410742144,
+    "length": 7680,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.conv_module.depthwise_conv.weight",
+    "transpose": false
+   },
+   {
+    "offset": 410749888,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.conv_module.depthwise_conv.bias",
+    "transpose": false
+   },
+   {
+    "offset": 410751488,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.conv_module.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 411931200,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.conv_module.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 411932800,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.feed_forward2.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 416651456,
+    "length": 6144,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.feed_forward2.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 416657664,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.feed_forward2.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 421376320,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.feed_forward2.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 421377920,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.1.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 421379520,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 426098176,
+    "length": 6144,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 426104384,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 430823040,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 430824640,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 430826240,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 432005952,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 432007552,
+    "length": 1769472,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 433777088,
+    "length": 2304,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 433779456,
+    "length": 589824,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 434369344,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 434370944,
+    "length": 2359296,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.conv_module.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 436730304,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.conv_module.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 436733440,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.conv_module.weighted_mean.weights",
+    "transpose": false
+   },
+   {
+    "offset": 436735040,
+    "length": 7680,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.conv_module.depthwise_conv.weight",
+    "transpose": false
+   },
+   {
+    "offset": 436742784,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.conv_module.depthwise_conv.bias",
+    "transpose": false
+   },
+   {
+    "offset": 436744384,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.conv_module.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 437924096,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.conv_module.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 437925696,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.feed_forward2.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 442644352,
+    "length": 6144,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.feed_forward2.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 442650560,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.feed_forward2.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 447369216,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.feed_forward2.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 447370816,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.2.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 447372416,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.feed_forward1.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 452091072,
+    "length": 6144,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.feed_forward1.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 452097280,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.feed_forward1.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 456815936,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.feed_forward1.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 456817536,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.self_attn.in_norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 456819136,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.self_attn.qk_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 457998848,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.self_attn.qk_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 458000448,
+    "length": 1769472,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.self_attn.vg_in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 459769984,
+    "length": 2304,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.self_attn.vg_in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 459772352,
+    "length": 589824,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.self_attn.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 460362240,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.self_attn.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 460363840,
+    "length": 2359296,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.conv_module.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 462723200,
+    "length": 3072,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.conv_module.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 462726336,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.conv_module.weighted_mean.weights",
+    "transpose": false
+   },
+   {
+    "offset": 462727936,
+    "length": 7680,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.conv_module.depthwise_conv.weight",
+    "transpose": false
+   },
+   {
+    "offset": 462735680,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.conv_module.depthwise_conv.bias",
+    "transpose": false
+   },
+   {
+    "offset": 462737280,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.conv_module.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 463916992,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.conv_module.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 463918592,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.feed_forward2.in_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 468637248,
+    "length": 6144,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.feed_forward2.in_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 468643456,
+    "length": 4718592,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.feed_forward2.out_proj.weight",
+    "transpose": false
+   },
+   {
+    "offset": 473362112,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.feed_forward2.out_proj.bias",
+    "transpose": false
+   },
+   {
+    "offset": 473363712,
+    "length": 1536,
+    "tensor": "model.encoder.encoder.encoders.2.layers.3.norm.weight",
+    "transpose": false
+   },
+   {
+    "offset": 473365312,
+    "length": 1179648,
+    "tensor": "model.encoder.encoder.encoders.2.proj.weight",
+    "transpose": true
+   },
+   {
+    "offset": 474545024,
+    "length": 491520,
+    "tensor": "model.heads.e2e.joint.enc.weight",
+    "transpose": false
+   },
+   {
+    "offset": 475036608,
+    "length": 640,
+    "tensor": "model.heads.e2e.joint.enc.bias",
+    "transpose": false
+   }
+  ],
+  "literals": [
+   {
+    "offset": 0,
+    "length": 1408,
+    "at": 0
+   },
+   {
+    "offset": 1696,
+    "length": 96,
+    "at": 1408
+   },
+   {
+    "offset": 1824,
+    "length": 96,
+    "at": 1504
+   },
+   {
+    "offset": 11136,
+    "length": 64,
+    "at": 1600
+   },
+   {
+    "offset": 11264,
+    "length": 448,
+    "at": 1664
+   },
+   {
+    "offset": 48576,
+    "length": 64,
+    "at": 2112
+   },
+   {
+    "offset": 48768,
+    "length": 320,
+    "at": 2176
+   },
+   {
+    "offset": 50240,
+    "length": 64,
+    "at": 2496
+   },
+   {
+    "offset": 50432,
+    "length": 64,
+    "at": 2560
+   },
+   {
+    "offset": 75072,
+    "length": 64,
+    "at": 2624
+   },
+   {
+    "offset": 75520,
+    "length": 64,
+    "at": 2688
+   },
+   {
+    "offset": 100160,
+    "length": 64,
+    "at": 2752
+   },
+   {
+    "offset": 100352,
+    "length": 64,
+    "at": 2816
+   },
+   {
+    "offset": 1574976,
+    "length": 64,
+    "at": 2880
+   },
+   {
+    "offset": 1576576,
+    "length": 64,
+    "at": 2944
+   },
+   {
+    "offset": 2756288,
+    "length": 1664,
+    "at": 3008
+   },
+   {
+    "offset": 7476544,
+    "length": 64,
+    "at": 4672
+   },
+   {
+    "offset": 7482752,
+    "length": 64,
+    "at": 4736
+   },
+   {
+    "offset": 12201408,
+    "length": 64,
+    "at": 4800
+   },
+   {
+    "offset": 12203008,
+    "length": 64,
+    "at": 4864
+   },
+   {
+    "offset": 12204608,
+    "length": 64,
+    "at": 4928
+   },
+   {
+    "offset": 13384320,
+    "length": 64,
+    "at": 4992
+   },
+   {
+    "offset": 13385920,
+    "length": 5056,
+    "at": 5056
+   },
+   {
+    "offset": 15160448,
+    "length": 64,
+    "at": 10112
+   },
+   {
+    "offset": 15162816,
+    "length": 64,
+    "at": 10176
+   },
+   {
+    "offset": 15752704,
+    "length": 64,
+    "at": 10240
+   },
+   {
+    "offset": 15754304,
+    "length": 64,
+    "at": 10304
+   },
+   {
+    "offset": 18113664,
+    "length": 64,
+    "at": 10368
+   },
+   {
+    "offset": 18116800,
+    "length": 64,
+    "at": 10432
+   },
+   {
+    "offset": 18118400,
+    "length": 64,
+    "at": 10496
+   },
+   {
+    "offset": 18126144,
+    "length": 64,
+    "at": 10560
+   },
+   {
+    "offset": 18127744,
+    "length": 64,
+    "at": 10624
+   },
+   {
+    "offset": 19307456,
+    "length": 64,
+    "at": 10688
+   },
+   {
+    "offset": 19309056,
+    "length": 64,
+    "at": 10752
+   },
+   {
+    "offset": 24027712,
+    "length": 64,
+    "at": 10816
+   },
+   {
+    "offset": 24033920,
+    "length": 64,
+    "at": 10880
+   },
+   {
+    "offset": 28752576,
+    "length": 64,
+    "at": 10944
+   },
+   {
+    "offset": 28754176,
+    "length": 64,
+    "at": 11008
+   },
+   {
+    "offset": 28755776,
+    "length": 64,
+    "at": 11072
+   },
+   {
+    "offset": 33474432,
+    "length": 64,
+    "at": 11136
+   },
+   {
+    "offset": 33480640,
+    "length": 64,
+    "at": 11200
+   },
+   {
+    "offset": 38199296,
+    "length": 64,
+    "at": 11264
+   },
+   {
+    "offset": 38200896,
+    "length": 64,
+    "at": 11328
+   },
+   {
+    "offset": 38202496,
+    "length": 64,
+    "at": 11392
+   },
+   {
+    "offset": 39382208,
+    "length": 64,
+    "at": 11456
+   },
+   {
+    "offset": 39383808,
+    "length": 64,
+    "at": 11520
+   },
+   {
+    "offset": 41153344,
+    "length": 64,
+    "at": 11584
+   },
+   {
+    "offset": 41155712,
+    "length": 64,
+    "at": 11648
+   },
+   {
+    "offset": 41745600,
+    "length": 64,
+    "at": 11712
+   },
+   {
+    "offset": 41747200,
+    "length": 64,
+    "at": 11776
+   },
+   {
+    "offset": 44106560,
+    "length": 64,
+    "at": 11840
+   },
+   {
+    "offset": 44109696,
+    "length": 64,
+    "at": 11904
+   },
+   {
+    "offset": 44111296,
+    "length": 64,
+    "at": 11968
+   },
+   {
+    "offset": 44119040,
+    "length": 64,
+    "at": 12032
+   },
+   {
+    "offset": 44120640,
+    "length": 64,
+    "at": 12096
+   },
+   {
+    "offset": 45300352,
+    "length": 64,
+    "at": 12160
+   },
+   {
+    "offset": 45301952,
+    "length": 64,
+    "at": 12224
+   },
+   {
+    "offset": 50020608,
+    "length": 64,
+    "at": 12288
+   },
+   {
+    "offset": 50026816,
+    "length": 64,
+    "at": 12352
+   },
+   {
+    "offset": 54745472,
+    "length": 64,
+    "at": 12416
+   },
+   {
+    "offset": 54747072,
+    "length": 64,
+    "at": 12480
+   },
+   {
+    "offset": 54748672,
+    "length": 64,
+    "at": 12544
+   },
+   {
+    "offset": 59467328,
+    "length": 64,
+    "at": 12608
+   },
+   {
+    "offset": 59473536,
+    "length": 64,
+    "at": 12672
+   },
+   {
+    "offset": 64192192,
+    "length": 64,
+    "at": 12736
+   },
+   {
+    "offset": 64193792,
+    "length": 64,
+    "at": 12800
+   },
+   {
+    "offset": 64195392,
+    "length": 64,
+    "at": 12864
+   },
+   {
+    "offset": 65375104,
+    "length": 64,
+    "at": 12928
+   },
+   {
+    "offset": 65376704,
+    "length": 64,
+    "at": 12992
+   },
+   {
+    "offset": 67146240,
+    "length": 64,
+    "at": 13056
+   },
+   {
+    "offset": 67148608,
+    "length": 64,
+    "at": 13120
+   },
+   {
+    "offset": 67738496,
+    "length": 64,
+    "at": 13184
+   },
+   {
+    "offset": 67740096,
+    "length": 64,
+    "at": 13248
+   },
+   {
+    "offset": 70099456,
+    "length": 64,
+    "at": 13312
+   },
+   {
+    "offset": 70102592,
+    "length": 64,
+    "at": 13376
+   },
+   {
+    "offset": 70104192,
+    "length": 64,
+    "at": 13440
+   },
+   {
+    "offset": 70111936,
+    "length": 64,
+    "at": 13504
+   },
+   {
+    "offset": 70113536,
+    "length": 64,
+    "at": 13568
+   },
+   {
+    "offset": 71293248,
+    "length": 64,
+    "at": 13632
+   },
+   {
+    "offset": 71294848,
+    "length": 64,
+    "at": 13696
+   },
+   {
+    "offset": 76013504,
+    "length": 64,
+    "at": 13760
+   },
+   {
+    "offset": 76019712,
+    "length": 64,
+    "at": 13824
+   },
+   {
+    "offset": 80738368,
+    "length": 64,
+    "at": 13888
+   },
+   {
+    "offset": 80739968,
+    "length": 64,
+    "at": 13952
+   },
+   {
+    "offset": 80741568,
+    "length": 64,
+    "at": 14016
+   },
+   {
+    "offset": 85460224,
+    "length": 64,
+    "at": 14080
+   },
+   {
+    "offset": 85466432,
+    "length": 64,
+    "at": 14144
+   },
+   {
+    "offset": 90185088,
+    "length": 64,
+    "at": 14208
+   },
+   {
+    "offset": 90186688,
+    "length": 64,
+    "at": 14272
+   },
+   {
+    "offset": 90188288,
+    "length": 64,
+    "at": 14336
+   },
+   {
+    "offset": 91368000,
+    "length": 64,
+    "at": 14400
+   },
+   {
+    "offset": 91369600,
+    "length": 64,
+    "at": 14464
+   },
+   {
+    "offset": 93139136,
+    "length": 64,
+    "at": 14528
+   },
+   {
+    "offset": 93141504,
+    "length": 64,
+    "at": 14592
+   },
+   {
+    "offset": 93731392,
+    "length": 64,
+    "at": 14656
+   },
+   {
+    "offset": 93732992,
+    "length": 64,
+    "at": 14720
+   },
+   {
+    "offset": 96092352,
+    "length": 64,
+    "at": 14784
+   },
+   {
+    "offset": 96095488,
+    "length": 64,
+    "at": 14848
+   },
+   {
+    "offset": 96097088,
+    "length": 64,
+    "at": 14912
+   },
+   {
+    "offset": 96104832,
+    "length": 64,
+    "at": 14976
+   },
+   {
+    "offset": 96106432,
+    "length": 64,
+    "at": 15040
+   },
+   {
+    "offset": 97286144,
+    "length": 64,
+    "at": 15104
+   },
+   {
+    "offset": 97287744,
+    "length": 64,
+    "at": 15168
+   },
+   {
+    "offset": 102006400,
+    "length": 64,
+    "at": 15232
+   },
+   {
+    "offset": 102012608,
+    "length": 64,
+    "at": 15296
+   },
+   {
+    "offset": 106731264,
+    "length": 64,
+    "at": 15360
+   },
+   {
+    "offset": 106732864,
+    "length": 64,
+    "at": 15424
+   },
+   {
+    "offset": 106734464,
+    "length": 64,
+    "at": 15488
+   },
+   {
+    "offset": 107914176,
+    "length": 64,
+    "at": 15552
+   },
+   {
+    "offset": 111059968,
+    "length": 2176,
+    "at": 15616
+   },
+   {
+    "offset": 119450752,
+    "length": 64,
+    "at": 17792
+   },
+   {
+    "offset": 119459008,
+    "length": 64,
+    "at": 17856
+   },
+   {
+    "offset": 127847680,
+    "length": 64,
+    "at": 17920
+   },
+   {
+    "offset": 127849792,
+    "length": 64,
+    "at": 17984
+   },
+   {
+    "offset": 127851904,
+    "length": 64,
+    "at": 18048
+   },
+   {
+    "offset": 129949120,
+    "length": 64,
+    "at": 18112
+   },
+   {
+    "offset": 129951232,
+    "length": 2624,
+    "at": 18176
+   },
+   {
+    "offset": 133099584,
+    "length": 64,
+    "at": 20800
+   },
+   {
+    "offset": 133102720,
+    "length": 64,
+    "at": 20864
+   },
+   {
+    "offset": 134151360,
+    "length": 64,
+    "at": 20928
+   },
+   {
+    "offset": 134153472,
+    "length": 64,
+    "at": 20992
+   },
+   {
+    "offset": 134155584,
+    "length": 64,
+    "at": 21056
+   },
+   {
+    "offset": 142544256,
+    "length": 64,
+    "at": 21120
+   },
+   {
+    "offset": 142552512,
+    "length": 64,
+    "at": 21184
+   },
+   {
+    "offset": 150941184,
+    "length": 64,
+    "at": 21248
+   },
+   {
+    "offset": 150943296,
+    "length": 64,
+    "at": 21312
+   },
+   {
+    "offset": 150945408,
+    "length": 64,
+    "at": 21376
+   },
+   {
+    "offset": 153042624,
+    "length": 64,
+    "at": 21440
+   },
+   {
+    "offset": 153044736,
+    "length": 64,
+    "at": 21504
+   },
+   {
+    "offset": 156190528,
+    "length": 64,
+    "at": 21568
+   },
+   {
+    "offset": 156193664,
+    "length": 64,
+    "at": 21632
+   },
+   {
+    "offset": 157242304,
+    "length": 64,
+    "at": 21696
+   },
+   {
+    "offset": 157244416,
+    "length": 64,
+    "at": 21760
+   },
+   {
+    "offset": 157246528,
+    "length": 64,
+    "at": 21824
+   },
+   {
+    "offset": 165635200,
+    "length": 64,
+    "at": 21888
+   },
+   {
+    "offset": 165643456,
+    "length": 64,
+    "at": 21952
+   },
+   {
+    "offset": 174032128,
+    "length": 64,
+    "at": 22016
+   },
+   {
+    "offset": 174034240,
+    "length": 64,
+    "at": 22080
+   },
+   {
+    "offset": 174036352,
+    "length": 64,
+    "at": 22144
+   },
+   {
+    "offset": 176133568,
+    "length": 64,
+    "at": 22208
+   },
+   {
+    "offset": 176135680,
+    "length": 64,
+    "at": 22272
+   },
+   {
+    "offset": 179281472,
+    "length": 64,
+    "at": 22336
+   },
+   {
+    "offset": 179284608,
+    "length": 64,
+    "at": 22400
+   },
+   {
+    "offset": 180333248,
+    "length": 64,
+    "at": 22464
+   },
+   {
+    "offset": 180335360,
+    "length": 64,
+    "at": 22528
+   },
+   {
+    "offset": 180337472,
+    "length": 64,
+    "at": 22592
+   },
+   {
+    "offset": 188726144,
+    "length": 64,
+    "at": 22656
+   },
+   {
+    "offset": 188734400,
+    "length": 64,
+    "at": 22720
+   },
+   {
+    "offset": 197123072,
+    "length": 64,
+    "at": 22784
+   },
+   {
+    "offset": 197125184,
+    "length": 64,
+    "at": 22848
+   },
+   {
+    "offset": 197127296,
+    "length": 64,
+    "at": 22912
+   },
+   {
+    "offset": 199224512,
+    "length": 64,
+    "at": 22976
+   },
+   {
+    "offset": 199226624,
+    "length": 64,
+    "at": 23040
+   },
+   {
+    "offset": 202372416,
+    "length": 64,
+    "at": 23104
+   },
+   {
+    "offset": 202375552,
+    "length": 64,
+    "at": 23168
+   },
+   {
+    "offset": 203424192,
+    "length": 64,
+    "at": 23232
+   },
+   {
+    "offset": 203426304,
+    "length": 64,
+    "at": 23296
+   },
+   {
+    "offset": 203428416,
+    "length": 64,
+    "at": 23360
+   },
+   {
+    "offset": 211817088,
+    "length": 64,
+    "at": 23424
+   },
+   {
+    "offset": 211825344,
+    "length": 64,
+    "at": 23488
+   },
+   {
+    "offset": 220214016,
+    "length": 64,
+    "at": 23552
+   },
+   {
+    "offset": 220216128,
+    "length": 64,
+    "at": 23616
+   },
+   {
+    "offset": 220218240,
+    "length": 64,
+    "at": 23680
+   },
+   {
+    "offset": 222315456,
+    "length": 64,
+    "at": 23744
+   },
+   {
+    "offset": 222317568,
+    "length": 64,
+    "at": 23808
+   },
+   {
+    "offset": 225463360,
+    "length": 64,
+    "at": 23872
+   },
+   {
+    "offset": 225466496,
+    "length": 64,
+    "at": 23936
+   },
+   {
+    "offset": 226515136,
+    "length": 64,
+    "at": 24000
+   },
+   {
+    "offset": 226517248,
+    "length": 64,
+    "at": 24064
+   },
+   {
+    "offset": 226519360,
+    "length": 64,
+    "at": 24128
+   },
+   {
+    "offset": 234908032,
+    "length": 64,
+    "at": 24192
+   },
+   {
+    "offset": 234916288,
+    "length": 64,
+    "at": 24256
+   },
+   {
+    "offset": 243304960,
+    "length": 64,
+    "at": 24320
+   },
+   {
+    "offset": 243307072,
+    "length": 64,
+    "at": 24384
+   },
+   {
+    "offset": 243309184,
+    "length": 64,
+    "at": 24448
+   },
+   {
+    "offset": 245406400,
+    "length": 64,
+    "at": 24512
+   },
+   {
+    "offset": 245408512,
+    "length": 64,
+    "at": 24576
+   },
+   {
+    "offset": 248554304,
+    "length": 64,
+    "at": 24640
+   },
+   {
+    "offset": 248557440,
+    "length": 64,
+    "at": 24704
+   },
+   {
+    "offset": 249606080,
+    "length": 64,
+    "at": 24768
+   },
+   {
+    "offset": 249608192,
+    "length": 64,
+    "at": 24832
+   },
+   {
+    "offset": 249610304,
+    "length": 64,
+    "at": 24896
+   },
+   {
+    "offset": 257998976,
+    "length": 64,
+    "at": 24960
+   },
+   {
+    "offset": 258007232,
+    "length": 64,
+    "at": 25024
+   },
+   {
+    "offset": 266395904,
+    "length": 64,
+    "at": 25088
+   },
+   {
+    "offset": 266398016,
+    "length": 64,
+    "at": 25152
+   },
+   {
+    "offset": 266400128,
+    "length": 64,
+    "at": 25216
+   },
+   {
+    "offset": 268497344,
+    "length": 64,
+    "at": 25280
+   },
+   {
+    "offset": 268499456,
+    "length": 64,
+    "at": 25344
+   },
+   {
+    "offset": 271645248,
+    "length": 64,
+    "at": 25408
+   },
+   {
+    "offset": 271648384,
+    "length": 64,
+    "at": 25472
+   },
+   {
+    "offset": 272697024,
+    "length": 64,
+    "at": 25536
+   },
+   {
+    "offset": 272699136,
+    "length": 64,
+    "at": 25600
+   },
+   {
+    "offset": 272701248,
+    "length": 64,
+    "at": 25664
+   },
+   {
+    "offset": 281089920,
+    "length": 64,
+    "at": 25728
+   },
+   {
+    "offset": 281098176,
+    "length": 64,
+    "at": 25792
+   },
+   {
+    "offset": 289486848,
+    "length": 64,
+    "at": 25856
+   },
+   {
+    "offset": 289488960,
+    "length": 64,
+    "at": 25920
+   },
+   {
+    "offset": 289491072,
+    "length": 64,
+    "at": 25984
+   },
+   {
+    "offset": 291588288,
+    "length": 64,
+    "at": 26048
+   },
+   {
+    "offset": 291590400,
+    "length": 64,
+    "at": 26112
+   },
+   {
+    "offset": 294736192,
+    "length": 64,
+    "at": 26176
+   },
+   {
+    "offset": 294739328,
+    "length": 64,
+    "at": 26240
+   },
+   {
+    "offset": 295787968,
+    "length": 64,
+    "at": 26304
+   },
+   {
+    "offset": 295790080,
+    "length": 64,
+    "at": 26368
+   },
+   {
+    "offset": 295792192,
+    "length": 64,
+    "at": 26432
+   },
+   {
+    "offset": 304180864,
+    "length": 64,
+    "at": 26496
+   },
+   {
+    "offset": 304189120,
+    "length": 64,
+    "at": 26560
+   },
+   {
+    "offset": 312577792,
+    "length": 64,
+    "at": 26624
+   },
+   {
+    "offset": 312579904,
+    "length": 64,
+    "at": 26688
+   },
+   {
+    "offset": 312582016,
+    "length": 64,
+    "at": 26752
+   },
+   {
+    "offset": 314679232,
+    "length": 64,
+    "at": 26816
+   },
+   {
+    "offset": 314681344,
+    "length": 64,
+    "at": 26880
+   },
+   {
+    "offset": 317827136,
+    "length": 64,
+    "at": 26944
+   },
+   {
+    "offset": 317830272,
+    "length": 64,
+    "at": 27008
+   },
+   {
+    "offset": 318878912,
+    "length": 64,
+    "at": 27072
+   },
+   {
+    "offset": 318881024,
+    "length": 64,
+    "at": 27136
+   },
+   {
+    "offset": 318883136,
+    "length": 64,
+    "at": 27200
+   },
+   {
+    "offset": 327271808,
+    "length": 64,
+    "at": 27264
+   },
+   {
+    "offset": 327280064,
+    "length": 64,
+    "at": 27328
+   },
+   {
+    "offset": 335668736,
+    "length": 64,
+    "at": 27392
+   },
+   {
+    "offset": 335670848,
+    "length": 64,
+    "at": 27456
+   },
+   {
+    "offset": 335672960,
+    "length": 64,
+    "at": 27520
+   },
+   {
+    "offset": 337770176,
+    "length": 64,
+    "at": 27584
+   },
+   {
+    "offset": 337772288,
+    "length": 64,
+    "at": 27648
+   },
+   {
+    "offset": 340918080,
+    "length": 64,
+    "at": 27712
+   },
+   {
+    "offset": 340921216,
+    "length": 64,
+    "at": 27776
+   },
+   {
+    "offset": 341969856,
+    "length": 64,
+    "at": 27840
+   },
+   {
+    "offset": 341971968,
+    "length": 64,
+    "at": 27904
+   },
+   {
+    "offset": 341974080,
+    "length": 64,
+    "at": 27968
+   },
+   {
+    "offset": 350362752,
+    "length": 64,
+    "at": 28032
+   },
+   {
+    "offset": 350371008,
+    "length": 64,
+    "at": 28096
+   },
+   {
+    "offset": 358759680,
+    "length": 64,
+    "at": 28160
+   },
+   {
+    "offset": 358761792,
+    "length": 64,
+    "at": 28224
+   },
+   {
+    "offset": 358763904,
+    "length": 64,
+    "at": 28288
+   },
+   {
+    "offset": 360861120,
+    "length": 64,
+    "at": 28352
+   },
+   {
+    "offset": 360863232,
+    "length": 64,
+    "at": 28416
+   },
+   {
+    "offset": 364009024,
+    "length": 64,
+    "at": 28480
+   },
+   {
+    "offset": 364012160,
+    "length": 64,
+    "at": 28544
+   },
+   {
+    "offset": 365060800,
+    "length": 64,
+    "at": 28608
+   },
+   {
+    "offset": 365062912,
+    "length": 64,
+    "at": 28672
+   },
+   {
+    "offset": 365065024,
+    "length": 64,
+    "at": 28736
+   },
+   {
+    "offset": 368210816,
+    "length": 3200,
+    "at": 28800
+   },
+   {
+    "offset": 369393664,
+    "length": 64,
+    "at": 32000
+   },
+   {
+    "offset": 374112320,
+    "length": 64,
+    "at": 32064
+   },
+   {
+    "offset": 374118528,
+    "length": 64,
+    "at": 32128
+   },
+   {
+    "offset": 378837184,
+    "length": 64,
+    "at": 32192
+   },
+   {
+    "offset": 378838784,
+    "length": 64,
+    "at": 32256
+   },
+   {
+    "offset": 378840384,
+    "length": 64,
+    "at": 32320
+   },
+   {
+    "offset": 380020096,
+    "length": 64,
+    "at": 32384
+   },
+   {
+    "offset": 380021696,
+    "length": 64,
+    "at": 32448
+   },
+   {
+    "offset": 381791232,
+    "length": 64,
+    "at": 32512
+   },
+   {
+    "offset": 381793600,
+    "length": 64,
+    "at": 32576
+   },
+   {
+    "offset": 382383488,
+    "length": 64,
+    "at": 32640
+   },
+   {
+    "offset": 382385088,
+    "length": 64,
+    "at": 32704
+   },
+   {
+    "offset": 384744448,
+    "length": 64,
+    "at": 32768
+   },
+   {
+    "offset": 384747584,
+    "length": 64,
+    "at": 32832
+   },
+   {
+    "offset": 384749184,
+    "length": 64,
+    "at": 32896
+   },
+   {
+    "offset": 384756928,
+    "length": 64,
+    "at": 32960
+   },
+   {
+    "offset": 384758528,
+    "length": 64,
+    "at": 33024
+   },
+   {
+    "offset": 385938240,
+    "length": 64,
+    "at": 33088
+   },
+   {
+    "offset": 385939840,
+    "length": 64,
+    "at": 33152
+   },
+   {
+    "offset": 390658496,
+    "length": 64,
+    "at": 33216
+   },
+   {
+    "offset": 390664704,
+    "length": 64,
+    "at": 33280
+   },
+   {
+    "offset": 395383360,
+    "length": 64,
+    "at": 33344
+   },
+   {
+    "offset": 395384960,
+    "length": 64,
+    "at": 33408
+   },
+   {
+    "offset": 395386560,
+    "length": 64,
+    "at": 33472
+   },
+   {
+    "offset": 400105216,
+    "length": 64,
+    "at": 33536
+   },
+   {
+    "offset": 400111424,
+    "length": 64,
+    "at": 33600
+   },
+   {
+    "offset": 404830080,
+    "length": 64,
+    "at": 33664
+   },
+   {
+    "offset": 404831680,
+    "length": 64,
+    "at": 33728
+   },
+   {
+    "offset": 404833280,
+    "length": 64,
+    "at": 33792
+   },
+   {
+    "offset": 406012992,
+    "length": 64,
+    "at": 33856
+   },
+   {
+    "offset": 406014592,
+    "length": 64,
+    "at": 33920
+   },
+   {
+    "offset": 407784128,
+    "length": 64,
+    "at": 33984
+   },
+   {
+    "offset": 407786496,
+    "length": 64,
+    "at": 34048
+   },
+   {
+    "offset": 408376384,
+    "length": 64,
+    "at": 34112
+   },
+   {
+    "offset": 408377984,
+    "length": 64,
+    "at": 34176
+   },
+   {
+    "offset": 410737344,
+    "length": 64,
+    "at": 34240
+   },
+   {
+    "offset": 410740480,
+    "length": 64,
+    "at": 34304
+   },
+   {
+    "offset": 410742080,
+    "length": 64,
+    "at": 34368
+   },
+   {
+    "offset": 410749824,
+    "length": 64,
+    "at": 34432
+   },
+   {
+    "offset": 410751424,
+    "length": 64,
+    "at": 34496
+   },
+   {
+    "offset": 411931136,
+    "length": 64,
+    "at": 34560
+   },
+   {
+    "offset": 411932736,
+    "length": 64,
+    "at": 34624
+   },
+   {
+    "offset": 416651392,
+    "length": 64,
+    "at": 34688
+   },
+   {
+    "offset": 416657600,
+    "length": 64,
+    "at": 34752
+   },
+   {
+    "offset": 421376256,
+    "length": 64,
+    "at": 34816
+   },
+   {
+    "offset": 421377856,
+    "length": 64,
+    "at": 34880
+   },
+   {
+    "offset": 421379456,
+    "length": 64,
+    "at": 34944
+   },
+   {
+    "offset": 426098112,
+    "length": 64,
+    "at": 35008
+   },
+   {
+    "offset": 426104320,
+    "length": 64,
+    "at": 35072
+   },
+   {
+    "offset": 430822976,
+    "length": 64,
+    "at": 35136
+   },
+   {
+    "offset": 430824576,
+    "length": 64,
+    "at": 35200
+   },
+   {
+    "offset": 430826176,
+    "length": 64,
+    "at": 35264
+   },
+   {
+    "offset": 432005888,
+    "length": 64,
+    "at": 35328
+   },
+   {
+    "offset": 432007488,
+    "length": 64,
+    "at": 35392
+   },
+   {
+    "offset": 433777024,
+    "length": 64,
+    "at": 35456
+   },
+   {
+    "offset": 433779392,
+    "length": 64,
+    "at": 35520
+   },
+   {
+    "offset": 434369280,
+    "length": 64,
+    "at": 35584
+   },
+   {
+    "offset": 434370880,
+    "length": 64,
+    "at": 35648
+   },
+   {
+    "offset": 436730240,
+    "length": 64,
+    "at": 35712
+   },
+   {
+    "offset": 436733376,
+    "length": 64,
+    "at": 35776
+   },
+   {
+    "offset": 436734976,
+    "length": 64,
+    "at": 35840
+   },
+   {
+    "offset": 436742720,
+    "length": 64,
+    "at": 35904
+   },
+   {
+    "offset": 436744320,
+    "length": 64,
+    "at": 35968
+   },
+   {
+    "offset": 437924032,
+    "length": 64,
+    "at": 36032
+   },
+   {
+    "offset": 437925632,
+    "length": 64,
+    "at": 36096
+   },
+   {
+    "offset": 442644288,
+    "length": 64,
+    "at": 36160
+   },
+   {
+    "offset": 442650496,
+    "length": 64,
+    "at": 36224
+   },
+   {
+    "offset": 447369152,
+    "length": 64,
+    "at": 36288
+   },
+   {
+    "offset": 447370752,
+    "length": 64,
+    "at": 36352
+   },
+   {
+    "offset": 447372352,
+    "length": 64,
+    "at": 36416
+   },
+   {
+    "offset": 452091008,
+    "length": 64,
+    "at": 36480
+   },
+   {
+    "offset": 452097216,
+    "length": 64,
+    "at": 36544
+   },
+   {
+    "offset": 456815872,
+    "length": 64,
+    "at": 36608
+   },
+   {
+    "offset": 456817472,
+    "length": 64,
+    "at": 36672
+   },
+   {
+    "offset": 456819072,
+    "length": 64,
+    "at": 36736
+   },
+   {
+    "offset": 457998784,
+    "length": 64,
+    "at": 36800
+   },
+   {
+    "offset": 458000384,
+    "length": 64,
+    "at": 36864
+   },
+   {
+    "offset": 459769920,
+    "length": 64,
+    "at": 36928
+   },
+   {
+    "offset": 459772288,
+    "length": 64,
+    "at": 36992
+   },
+   {
+    "offset": 460362176,
+    "length": 64,
+    "at": 37056
+   },
+   {
+    "offset": 460363776,
+    "length": 64,
+    "at": 37120
+   },
+   {
+    "offset": 462723136,
+    "length": 64,
+    "at": 37184
+   },
+   {
+    "offset": 462726272,
+    "length": 64,
+    "at": 37248
+   },
+   {
+    "offset": 462727872,
+    "length": 64,
+    "at": 37312
+   },
+   {
+    "offset": 462735616,
+    "length": 64,
+    "at": 37376
+   },
+   {
+    "offset": 462737216,
+    "length": 64,
+    "at": 37440
+   },
+   {
+    "offset": 463916928,
+    "length": 64,
+    "at": 37504
+   },
+   {
+    "offset": 463918528,
+    "length": 64,
+    "at": 37568
+   },
+   {
+    "offset": 468637184,
+    "length": 64,
+    "at": 37632
+   },
+   {
+    "offset": 468643392,
+    "length": 64,
+    "at": 37696
+   },
+   {
+    "offset": 473362048,
+    "length": 64,
+    "at": 37760
+   },
+   {
+    "offset": 473363648,
+    "length": 64,
+    "at": 37824
+   },
+   {
+    "offset": 473365248,
+    "length": 64,
+    "at": 37888
+   },
+   {
+    "offset": 474544960,
+    "length": 64,
+    "at": 37952
+   },
+   {
+    "offset": 475036544,
+    "length": 64,
+    "at": 38016
+   },
+   {
+    "offset": 475037248,
+    "length": 185440,
+    "at": 38080
+   }
+  ],
+  "buckets": [
+   304,
+   504,
+   1008,
+   2000,
+   3000
+  ]
+ },
+ "decoder": {
+  "blank": 1024,
+  "hidden": 320,
+  "maxSymbols": 10,
+  "tensors": [
+   [
+    "embed",
+    [
+     "model.heads.e2e.decoder.embed.weight"
+    ]
+   ],
+   [
+    "w_ih",
+    [
+     "model.heads.e2e.decoder.lstm.weight_ih_l0"
+    ]
+   ],
+   [
+    "w_hh",
+    [
+     "model.heads.e2e.decoder.lstm.weight_hh_l0"
+    ]
+   ],
+   [
+    "b",
+    [
+     "model.heads.e2e.decoder.lstm.bias_ih_l0",
+     "model.heads.e2e.decoder.lstm.bias_hh_l0"
+    ]
+   ],
+   [
+    "pred_w",
+    [
+     "model.heads.e2e.joint.pred.weight"
+    ]
+   ],
+   [
+    "pred_b",
+    [
+     "model.heads.e2e.joint.pred.bias"
+    ]
+   ],
+   [
+    "out_w",
+    [
+     "model.heads.e2e.joint.joint_net.1.weight"
+    ]
+   ],
+   [
+    "out_b",
+    [
+     "model.heads.e2e.joint.joint_net.1.bias"
+    ]
+   ]
+  ]
+ },
+ "tokenizer": "e2e_tokenizer.model"
+}

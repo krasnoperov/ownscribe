@@ -1,0 +1,5 @@
+models/
+convert/.venv/
+app/.build/
+app/build/
+.DS_Store
