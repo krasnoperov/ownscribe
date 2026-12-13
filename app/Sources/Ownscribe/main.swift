@@ -433,6 +433,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         if text.isEmpty { self.pill.show(.cancelled, autoHide: 0.8); return }
                         Paster.paste(text)
                         History.shared.add(text, seconds: seconds)
+                        RecordingArchive.save(all, text: text)
                         self.pill.show(.done(text), autoHide: 1.4)
                     case .failure(let error):
                         self.pill.show(.message("Recognition failed: \(error.localizedDescription)"), autoHide: 4)

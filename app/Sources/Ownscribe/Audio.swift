@@ -203,3 +203,31 @@ func loadAudioFile(_ url: URL) throws -> [Float] {
     if let error { throw error }
     return Array(UnsafeBufferPointer(start: out.floatChannelData![0], count: Int(out.frameLength)))
 }
+
+/// Debugging aid, off unless turned on by hand:
+///   defaults write me.krasnoperov.ownscribe saveRecordings -bool true
+/// Each dictation is kept as Application Support/Ownscribe/Recordings/<time>.wav (16 kHz mono) with its text beside it.
+enum RecordingArchive {
+    static var isOn: Bool { UserDefaults.standard.bool(forKey: "saveRecordings") }
+    static let dir = AppPaths.root.appendingPathComponent("Recordings", isDirectory: true)
+
+    static func save(_ samples: [Float], text: String) {
+        guard isOn, !samples.isEmpty else { return }
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        let base = dir.appendingPathComponent(f.string(from: Date()))
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
+            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))!
+            buffer.frameLength = buffer.frameCapacity
+            samples.withUnsafeBufferPointer { buffer.floatChannelData![0].update(from: $0.baseAddress!, count: samples.count) }
+            let file = try AVAudioFile(forWriting: base.appendingPathExtension("wav"), settings: format.settings,
+                                       commonFormat: .pcmFormatFloat32, interleaved: false)
+            try file.write(from: buffer)
+            try text.write(to: base.appendingPathExtension("txt"), atomically: true, encoding: .utf8)
+        } catch {
+            NSLog("saveRecordings: \(error)")
+        }
+    }
+}
