@@ -193,6 +193,13 @@ kbd {
   box-shadow: inset 0 1px 2px #ffffff38, 0 3px 6px #0001;
   text-decoration: none;
 }
+.actions a.secondary {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+  border: 1px solid var(--line);
+  font-weight: 500;
+}
 .actions a:hover { filter: brightness(1.15); }
 .actions a:active { transform: translateY(1px); }
 .actions button {
