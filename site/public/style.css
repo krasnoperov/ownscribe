@@ -205,6 +205,7 @@ kbd {
 }
 .system, footer { font-size: .875rem; color: var(--muted); }
 .system { margin-top: 14px; }
+.system strong { color: var(--ink); font-weight: 600; }
 .facts {
   list-style: none;
   padding: 0;
