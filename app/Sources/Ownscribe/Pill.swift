@@ -10,6 +10,8 @@ final class PillModel: ObservableObject {
     /// Hanging from the top edge; notch = the camera notch of that screen (width 0 if none) or the menu bar height.
     @Published var top = false
     @Published var notch = CGSize.zero
+    /// The black island around the notch: only while recording, at the top of a screen with a notch.
+    var island: Bool { top && notch.width > 0 && mode.isRecording }
     /// Set while the pill comes up: it shows its content at once, without the swap fade.
     var appearing = false
     var onStop: () -> Void = {}
@@ -86,9 +88,10 @@ enum Brand {
 struct PillRoot: View {
     @ObservedObject var model: PillModel
     var body: some View {
-        // Only a real notch gets the black island; anywhere else a black block at the top edge would
-        // just look like a fake notch, so the top position there is a small capsule under the menu bar.
-        if model.top && model.notch.width > 0 { TopPillView(model: model) } else { PillView(model: model, compact: model.top) }
+        // Only recording on a real notch gets the black island. Anywhere else a black block at the top edge
+        // would just look like a fake notch, and text hanging below the notch looks like a growth on it:
+        // results, notes and progress use the small capsule under the menu bar, as on a screen without one.
+        if model.island { TopPillView(model: model) } else { PillView(model: model, compact: model.top) }
     }
 }
 
@@ -136,6 +139,8 @@ struct RecordingTrail: View {
 /// Everything after recording: transcribing, the result, notes and progress.
 struct PillStatus: View {
     let mode: PillModel.Mode
+    /// Longer notes wrap at this width instead of stretching the pill across the screen.
+    var messageWidth: CGFloat = 300
     var body: some View {
         HStack(spacing: 10) {
             switch mode {
@@ -158,11 +163,32 @@ struct PillStatus: View {
                 }
             case .message(let text):
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Brand.coral)
-                Text(text).lineLimit(2).frame(maxWidth: 360, alignment: .leading)
+                WrapToWidth(maxWidth: messageWidth) { Text(text).lineLimit(3) }.padding(.vertical, 5)
             default:
                 EmptyView()
             }
         }
+    }
+}
+
+/// Its natural single-line size when that fits in `maxWidth`, else wrapped at `maxWidth`. Works under
+/// `.fixedSize()`, where a plain `.frame(maxWidth:)` would lay the text out on one line and truncate it.
+struct WrapToWidth: Layout {
+    let maxWidth: CGFloat
+
+    private func proposal(for child: LayoutSubview, _ p: ProposedViewSize) -> ProposedViewSize {
+        let limit = min(maxWidth, p.width ?? .infinity)
+        return child.sizeThatFits(.unspecified).width > limit ? ProposedViewSize(width: limit, height: nil) : .unspecified
+    }
+
+    func sizeThatFits(proposal p: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        return child.sizeThatFits(proposal(for: child, p))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal p: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let child = subviews.first else { return }
+        child.place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: proposal(for: child, p))
     }
 }
 
@@ -196,7 +222,7 @@ struct PillView: View {
         .font(.system(size: compact ? 11.5 : 12.5, weight: .regular))
         .controlSize(compact ? .mini : .regular)
         .padding(.horizontal, compact ? 11 : 16)
-        .frame(height: compact ? 26 : 34)
+        .frame(minHeight: compact ? 26 : 34)
         .foregroundStyle(.primary.opacity(0.85))
         // Readable on any background: glass, a light inner hairline (lifts it off dark),
         // a dark outer hairline (edges it on white), and a wide soft shadow.
@@ -212,9 +238,8 @@ struct PillView: View {
     }
 }
 
-/// Black, hanging from the top edge of the screen like the camera housing. On a Mac with a notch it
-/// wraps the notch: recording controls sit either side of it, anything longer opens up below it.
-/// Elsewhere (an external display, a Mac without a notch) it is a small island under the camera.
+/// Black, hanging from the top edge of the screen like the camera housing, while recording on a Mac
+/// with a notch: the controls sit either side of the notch.
 struct TopPillView: View {
     @ObservedObject var model: PillModel
     static let ear: CGFloat = 6       // concave corners where it meets the top edge
@@ -222,26 +247,13 @@ struct TopPillView: View {
 
     var body: some View {
         let notch = model.notch.width
-        let bar = max(model.notch.height, 24)   // as tall as the menu bar, or the notch
-        Group {
-            if model.mode.isRecording {
-                HStack(spacing: 0) {
-                    RecordingLead(model: model, bars: 10, tallest: (bar * 0.5).rounded()).frame(width: Self.side, alignment: .leading)
-                    Color.clear.frame(width: max(notch, 10))
-                    RecordingTrail(model: model, button: min(16, bar - 8)).frame(width: Self.side, alignment: .trailing)
-                }
-                .frame(height: bar)
-            } else {
-                VStack(spacing: 0) {
-                    if notch > 0 { Color.clear.frame(height: bar) }
-                    PillStatus(mode: model.mode)
-                        .fixedSize()
-                        .frame(minWidth: max(0, notch + 2 * Self.side - 20), minHeight: notch > 0 ? 24 : bar)
-                        .padding(.bottom, notch > 0 ? 4 : 0)
-                }
-            }
+        let bar = max(model.notch.height, 24)   // as tall as the notch
+        HStack(spacing: 0) {
+            RecordingLead(model: model, bars: 10, tallest: (bar * 0.5).rounded()).frame(width: Self.side, alignment: .leading)
+            Color.clear.frame(width: notch)
+            RecordingTrail(model: model, button: min(16, bar - 8)).frame(width: Self.side, alignment: .trailing)
         }
-        .transition(model.appearing ? .identity : pillSwap)
+        .frame(height: bar)
         .font(.system(size: 11.5, weight: .regular))
         .controlSize(.mini)
         .padding(.horizontal, 10 + Self.ear)
@@ -447,11 +459,11 @@ final class PillWindow {
             t.disablesAnimations = true
             withTransaction(t) { model.top = top; model.notch = notch }
         }
-        panel.hasShadow = top && notch.width > 0   // the black island gets the system's tight shadow; the capsule draws its own
+        let island = model.island
+        panel.hasShadow = island   // the black island gets the system's tight shadow; the capsule draws its own
         panel.contentView?.layoutSubtreeIfNeeded()
         let size = panel.contentView?.fittingSize ?? CGSize(width: 240, height: 38)
         let width = max(size.width, 120)
-        let island = top && notch.width > 0
         // Under the menu bar: the capsule's top edge 6 pt below it (the panel adds room for the shadow).
         let underMenuBar = screen.visibleFrame.maxY - 6 + PillView.compactShadowRoom - size.height
         let target = island

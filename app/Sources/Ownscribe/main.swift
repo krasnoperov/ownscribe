@@ -74,7 +74,9 @@ if let i = args.firstIndex(of: "--transcribe") {
     exit(0)
 }
 
-// Demo: Ownscribe --demo-pill [recording|working|done|cancelled] [--bottom] [--snapshot FILE.png]
+let accessibilityNote = "Ownscribe needs Accessibility access\nSystem Settings → Privacy & Security"
+
+// Demo: Ownscribe --demo-pill [recording|working|done|cancelled|message] [--bottom] [--snapshot FILE.png]
 // Shows the pill with a made-up voice, for screenshots and videos, and quits after 30 s.
 if let i = args.firstIndex(of: "--demo-pill") {
     let app = NSApplication.shared
@@ -95,6 +97,7 @@ if let i = args.firstIndex(of: "--demo-pill") {
     case "working": pill.show(.working)
     case "done": pill.show(.done("Let's meet by the fountain at six."))
     case "cancelled": pill.show(.cancelled)
+    case "message": pill.show(.message(accessibilityNote))
     default: pill.show(.recording, levels: voice, started: Date().addingTimeInterval(-7))
     }
     if let o = args.firstIndex(of: "--snapshot"), o + 1 < args.count {
@@ -229,7 +232,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// The event tap needs Accessibility; poll until the user grants it.
     private func waitForAccessibility() {
-        pill.show(.message("Allow Ownscribe in System Settings → Privacy & Security → Accessibility"), autoHide: 8)
+        pill.show(.message(accessibilityNote), autoHide: 8)
         Timer.every(1) { [weak self] t in
             guard let self, Paster.isTrusted(prompt: false) else { return }
             if self.keys.start() {
