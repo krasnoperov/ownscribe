@@ -14,6 +14,8 @@ final class PillModel: ObservableObject {
     var island: Bool { top && notch.width > 0 && mode.isRecording }
     /// Set while the pill comes up: it shows its content at once, without the swap fade.
     var appearing = false
+    /// The capsule is still tucked under the notch island it replaces; it drops into place from there.
+    @Published var tucked = false
     var onStop: () -> Void = {}
     var onCancel: () -> Void = {}
     /// Dragging the pill anywhere but its buttons moves it.
@@ -232,6 +234,8 @@ struct PillView: View {
         .shadow(color: .black.opacity(0.18), radius: compact ? 6 : 12, y: compact ? 3 : 8)
         .contentShape(Capsule())
         .modifier(DragsPill(model: model))
+        .offset(y: model.tucked ? -Self.compactShadowRoom : 0)
+        .opacity(model.tucked ? 0 : 1)
         .padding(compact ? Self.compactShadowRoom : Self.shadowRoom)
         .animation(.easeOut(duration: 0.15), value: model.mode)
         .fixedSize()
@@ -406,7 +410,13 @@ final class PillWindow {
             tick()   // fresh levels and time from the first frame, not the last session's
             timer = Timer.every(1.0 / 30) { _ in tick() }
         }
-        model.appearing = !panel.isVisible
+        // Recording around the notch has ended: the island goes back into the notch while the capsule
+        // drops out from under it, instead of one swapping for the other.
+        let leavingIsland = panel.isVisible && model.island && !(model.top && model.notch.width > 0 && mode.isRecording)
+        let island = leavingIsland ? image() : nil
+        let islandFrame = panel.frame
+        model.appearing = !panel.isVisible || leavingIsland
+        if leavingIsland { model.tucked = true }
         if model.appearing {
             // Show the final shape at once instead of growing out of the empty capsule.
             var t = Transaction()
@@ -418,6 +428,12 @@ final class PillWindow {
         guard Settings.shared.showPill || mode.isAlert || demoPosition != nil else { panel.orderOut(nil); return }
         layout()
         panel.orderFrontRegardless()
+        if leavingIsland {
+            if let island { retract(island, from: islandFrame) }
+            DispatchQueue.main.async { [weak self] in
+                withAnimation(.easeOut(duration: 0.28)) { self?.model.tucked = false }
+            }
+        }
         if let autoHide {
             let work = DispatchWorkItem { [weak self] in self?.hide() }
             hideWork = work
@@ -425,11 +441,43 @@ final class PillWindow {
         }
     }
 
+    /// The pill as currently drawn.
+    private func image() -> NSImage? {
+        guard let view = panel.contentView,
+              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        let img = NSImage(size: view.bounds.size)
+        img.addRepresentation(rep)
+        return img
+    }
+
+    /// A picture of the island, in a window of its own, that narrows into the notch and fades.
+    private func retract(_ island: NSImage, from frame: NSRect) {
+        let ghost = EdgePanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        ghost.isOpaque = false
+        ghost.backgroundColor = .clear
+        ghost.hasShadow = true
+        ghost.level = panel.level
+        ghost.collectionBehavior = panel.collectionBehavior
+        ghost.ignoresMouseEvents = true
+        ghost.isReleasedWhenClosed = false
+        let view = NSImageView(image: island)
+        view.imageScaling = .scaleAxesIndependently
+        ghost.contentView = view
+        ghost.setFrame(frame, display: false)
+        ghost.orderFrontRegardless()
+        let w = max(model.notch.width, 40)
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.22
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            ghost.animator().setFrame(NSRect(x: frame.midX - w / 2, y: frame.minY, width: w, height: frame.height), display: true)
+            ghost.animator().alphaValue = 0
+        }, completionHandler: { ghost.orderOut(nil) })
+    }
+
     /// For --demo-pill --snapshot: the pill as drawn, and where it sits on its screen.
     func snapshot(to url: URL) {
-        guard let view = panel.contentView,
-              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
-        view.cacheDisplay(in: view.bounds, to: rep)
+        guard let rep = image()?.representations.first as? NSBitmapImageRep else { return }
         try? rep.representation(using: .png, properties: [:])?.write(to: url)
         let s = panel.screen?.frame ?? .zero
         print("pill \(panel.frame) on screen \(s), notch \(model.notch)")
@@ -438,6 +486,7 @@ final class PillWindow {
     func hide() {
         timer?.invalidate()
         shrinkWork?.cancel()
+        model.tucked = false
         model.mode = .hidden
         panel.orderOut(nil)
     }

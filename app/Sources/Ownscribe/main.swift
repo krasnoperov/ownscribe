@@ -76,7 +76,7 @@ if let i = args.firstIndex(of: "--transcribe") {
 
 let accessibilityNote = "Ownscribe needs Accessibility access\nSystem Settings → Privacy & Security"
 
-// Demo: Ownscribe --demo-pill [recording|working|done|cancelled|message] [--bottom] [--snapshot FILE.png]
+// Demo: Ownscribe --demo-pill [recording|working|done|cancelled|message|finish] [--bottom] [--snapshot FILE.png]
 // Shows the pill with a made-up voice, for screenshots and videos, and quits after 30 s.
 if let i = args.firstIndex(of: "--demo-pill") {
     let app = NSApplication.shared
@@ -98,6 +98,15 @@ if let i = args.firstIndex(of: "--demo-pill") {
     case "done": pill.show(.done("Let's meet by the fountain at six."))
     case "cancelled": pill.show(.cancelled)
     case "message": pill.show(.message(accessibilityNote))
+    case "finish":   // recording, then the hand-over to the result, over and over
+        func cycle() {
+            pill.show(.recording, levels: voice, started: Date())
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { pill.show(.working) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { pill.show(.done("Let's meet by the fountain at six.")) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { pill.hide() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5.6) { cycle() }
+        }
+        cycle()
     default: pill.show(.recording, levels: voice, started: Date().addingTimeInterval(-7))
     }
     if let o = args.firstIndex(of: "--snapshot"), o + 1 < args.count {
