@@ -99,7 +99,7 @@ enum ModelStore {
     }
 
     /// Slow only the first time after the app or the model changes; macOS caches the result.
-    static let preparing = "Preparing the Neural Engine (once after an update)"
+    static let preparing = "Compiling for the Neural Engine…"
 
     /// Downloads/assembles the model if needed, then loads it and warms it up.
     static func load(_ id: ModelID, progress: @escaping Progress) async throws -> SpeechEngine {

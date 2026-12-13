@@ -45,9 +45,14 @@ enum MenuRows {
         let line = NSTextField(labelWithString: status)
         line.font = .systemFont(ofSize: 12)
         line.textColor = .secondaryLabelColor
-        line.lineBreakMode = .byTruncatingTail
+        // A long status (an error, say) takes a second line rather than being cut off.
+        line.maximumNumberOfLines = 2
+        line.cell?.wraps = true
+        line.cell?.truncatesLastVisibleLine = true
+        line.preferredMaxLayoutWidth = width - (leading - 4) - trailing - 38 - 9 - 8 - 5
         line.toolTip = status
         line.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let extra = max(0, line.fittingSize.height - 16)
         let statusRow = NSStackView(views: [light, line])
         statusRow.spacing = 5
         statusRow.alignment = .centerY
@@ -60,7 +65,7 @@ enum MenuRows {
         row.spacing = 9
         row.alignment = .centerY
         // The artwork, not the image's transparent margin, lines up with the titles and controls below.
-        return item(pinned(row, top: 6, bottom: 6, leading: leading - 4), height: 52)
+        return item(pinned(row, top: 6, bottom: 6, leading: leading - 4), height: 52 + extra)
     }
 
     /// A label on the left and a switch on the right.

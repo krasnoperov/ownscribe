@@ -15,6 +15,9 @@ enum Microphones {
         return ids.compactMap { id in
             guard hasInput(id), let uid = string(id, kAudioDevicePropertyDeviceUID),
                   let name = string(id, kAudioObjectPropertyName) else { return nil }
+            // Core Audio's private aggregate for this process's own audio I/O
+            // ("CADefaultDeviceAggregate-<pid>-0"), not a microphone anyone would pick.
+            if uid.hasPrefix("CADefaultDeviceAggregate") || name.hasPrefix("CADefaultDeviceAggregate") { return nil }
             return Device(id: id, uid: uid, name: name)
         }
     }
