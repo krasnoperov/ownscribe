@@ -231,7 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 AppStatus.shared.loading = nil
                 AppStatus.shared.fraction = nil
                 if !Onboarding.done {
-                    self.pill.show(.hint("Ready. \(Settings.shared.hint)."), autoHide: 8)
+                    self.pill.show(.hint("\(Settings.shared.activeTrigger.symbol) to talk"), autoHide: 6)
                 } else if self.waitedForModel || Date().timeIntervalSince(began) > 5 {
                     // Say "ready" only to someone who waited for it.
                     self.pill.show(.done("\(id.title) is ready: \(Settings.shared.hint.lowercasedFirst)"), autoHide: 2.5)
