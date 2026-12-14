@@ -126,6 +126,7 @@ enum Timing {
     static let chunk = 25.0           // in long sessions, recognise finished pieces of about this length
     static let maxSession = 20 * 60.0
     static let recognitionLimit = 20.0  // far longer than recognising a 25 s piece ever takes
+    static let pasteLimit = 4.0         // a paste waits on the main thread, the keyboard with it
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -197,6 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !(Paster.isTrusted(prompt: false) && keys.start()) {
             hotKey.start()
         }
+        AppStatus.shared.autoPaste = keys.isRunning
         Permissions.watchAccessibility { [weak self] on in
             guard let self else { return }
             if on && !self.keys.isRunning { self.accessibilityGranted() }
@@ -272,10 +274,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Accessibility was turned on: the event tap takes over from the hot key, and pastes from now on.
     private func accessibilityGranted() {
-        AppStatus.shared.autoPaste = true
         if phase == .idle || phase == .loading {
             hotKey.stop()
-            if !keys.start() { hotKey.start() }   // never left with no shortcut at all
+            if !keys.start() { hotKey.start(); return }   // never left with no shortcut at all
+            AppStatus.shared.autoPaste = true
         } else {
             // Not under a recording that the hot key started: its release must still arrive.
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.accessibilityGranted() }
@@ -363,6 +365,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         session += 1
         consumed = 0
+        results.withLock { partials = [:]; finished = [:] }   // left by a dictation given up mid-recognition
         phase = .holding
         micLive = false
         announced = false
@@ -534,7 +537,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         switch phase {
         case .holding, .handsFree, .maybeTap, .finishing:
             session += 1   // a release on its way, or finish()'s own steps, stand down
-            Thread.sleep(forTimeInterval: Timing.tail)   // the last word, as finish() waits for it
             guard let (rest, tr) = stopRecording() else { return nil }
             let queue = asr
             guard wait({ done in queue.async { self.recognise(rest, with: tr, session: s); done() } }) else { return nil }
@@ -549,12 +551,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return complete(result, pasted: true)
     }
 
-    /// Runs `work` and waits for it to call back, at most `Timing.recognitionLimit`: the app pasting
-    /// waits with us, and a recognition that never ends must not freeze this one, or that one.
+    /// Runs `work` and waits for it to call back, at most `Timing.pasteLimit`: the app pasting waits
+    /// with us, and the keyboard with both, so a recognition that never ends must not freeze anything.
     private func wait(_ work: (@escaping () -> Void) -> Void) -> Bool {
         let done = DispatchSemaphore(value: 0)
         work { done.signal() }
-        if done.wait(timeout: .now() + Timing.recognitionLimit) == .success { return true }
+        if done.wait(timeout: .now() + Timing.pasteLimit) == .success { return true }
         recognitionStuck()
         return false
     }

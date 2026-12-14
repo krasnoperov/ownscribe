@@ -40,6 +40,8 @@ final class Settings: ObservableObject {
                 if launchAtLogin { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             } catch {
                 NSLog("login item: \(error)")
+                // Show what is true: the switch goes back (didSet stops here, the states now agree).
+                DispatchQueue.main.async { self.launchAtLogin = SMAppService.mainApp.status == .enabled }
             }
         }
     }
@@ -89,8 +91,9 @@ final class AppStatus: ObservableObject {
     /// nil once the model is ready.
     @Published var loading: String?
     @Published var fraction: Double?
-    /// Accessibility is on: the text is pasted by itself, and any shortcut can start dictation.
-    @Published var autoPaste = Paster.isTrusted(prompt: false)
+    /// The keyboard tap is running (Accessibility is on): text is pasted by itself, and any shortcut
+    /// can start dictation. Set by the app only, as it switches between the tap and the hot key.
+    @Published var autoPaste = false
 
     /// What this app takes in memory now, as Activity Monitor counts it. The model's weights sit mostly
     /// with the Neural Engine and Core ML, so they are only partly in this number.
@@ -108,6 +111,7 @@ extension Int64 {
     var bytes: String { ByteCountFormatter.string(fromByteCount: self, countStyle: .file) }
 }
 
+/// Saved in history.json: a field added later must be optional, or older files won't decode.
 struct Entry: Codable, Identifiable, Hashable {
     var id = UUID()
     var date: Date
@@ -125,9 +129,19 @@ final class History: ObservableObject {
         return dir.appendingPathComponent("history.json")
     }()
 
+    /// The file could not be read: it is set aside, and nothing is written over it.
+    private var unreadable = false
+
     private init() {
-        if let data = try? Data(contentsOf: url) {
-            entries = (try? JSONDecoder().decode([Entry].self, from: data)) ?? []
+        guard let data = try? Data(contentsOf: url) else { return }
+        do {
+            entries = try JSONDecoder().decode([Entry].self, from: data)
+        } catch {
+            // A damaged file, or one from a newer version: keep it for the user rather than save over it.
+            unreadable = true
+            let aside = url.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970)).json")
+            if (try? FileManager.default.moveItem(at: url, to: aside)) != nil { unreadable = false }
+            NSLog("history: could not read \(url.path), set aside: \(error)")
         }
     }
 
@@ -141,6 +155,7 @@ final class History: ObservableObject {
     func clear() { entries = []; save() }
 
     private func save() {
+        guard !unreadable else { return }
         if let data = try? JSONEncoder().encode(entries) { try? data.write(to: url, options: .atomic) }
     }
 }

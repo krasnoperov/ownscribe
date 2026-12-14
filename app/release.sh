@@ -19,6 +19,7 @@ DMG=build/Ownscribe-$VERSION.dmg
 
 security find-identity -v -p codesigning | grep -q "Developer ID Application" \
   || { echo "No Developer ID Application certificate in the keychain"; exit 1; }
+swift test
 OWNSCRIBE_SIGN_IDENTITY="Developer ID Application" ./build.sh
 codesign --verify --strict --deep "$APP"
 

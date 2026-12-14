@@ -29,11 +29,12 @@ done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 # model recipes only: the weights are fetched from the original repo and assembled on first launch
 cp -R Recipes "$APP/Contents/Resources/Recipes"
+SIGN_LOG=$(mktemp)
 if codesign --force --options runtime --timestamp --entitlements Resources/Ownscribe.entitlements \
-     --sign "$IDENTITY" "$APP" 2>/dev/null; then
+     --sign "$IDENTITY" "$APP" 2>"$SIGN_LOG"; then
   echo "signed: $(codesign -dvv "$APP" 2>&1 | grep -m1 '^Authority=')"
 elif [[ -n ${OWNSCRIBE_SIGN_IDENTITY:-} ]]; then
-  codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP" || true
+  cat "$SIGN_LOG" >&2
   echo "could not sign with $IDENTITY" >&2; exit 1
 else
   # ad hoc: runs here, but Accessibility must be granted again after every build

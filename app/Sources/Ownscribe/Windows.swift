@@ -97,7 +97,6 @@ struct SettingsView: View {
             if mic != micOK { micOK = mic }
             let ax = Paster.isTrusted(prompt: false)
             if ax != axOK { axOK = ax }
-            if ax != status.autoPaste { status.autoPaste = ax }
         }
         .onReceive(slowPoll) { _ in
             refreshInstalled()
