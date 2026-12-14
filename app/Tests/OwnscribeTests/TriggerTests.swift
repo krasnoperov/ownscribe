@@ -111,6 +111,19 @@ struct ChordTests {
         #expect(held.actions.last != .finish)
     }
 
+    @Test func commandVPastesWhenHandsFreeOnly() {
+        var h = Session(chord: true, mode: .auto)
+        h.tap()
+        let swallowed = h.send(.paste)
+        #expect(swallowed)
+        #expect(h.actions.last == .finish)
+
+        var idle = Session(chord: true, mode: .auto)
+        let passed = idle.send(.paste)   // an ordinary ⌘V: none of ours
+        #expect(!passed)
+        #expect(idle.actions.isEmpty || idle.actions.last == Trigger.Action.none)
+    }
+
     @Test func typingWhileHandsFreeDoesNotStopIt() {
         var s = Session(chord: true, mode: .auto)
         s.tap()

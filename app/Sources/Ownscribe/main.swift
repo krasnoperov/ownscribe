@@ -147,7 +147,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var trigger = Trigger()
     private var session = 0               // bumps on every start/cancel so stale callbacks are dropped
     private var consumed = 0              // samples already sent to background recognition
-    private var partials: [String] = []
+    private var partials: [Int: [String]] = [:]   // per session; only touched on `asr`
+    private let promise = ClipboardPromise()      // ⌘V without Accessibility
+    private var job: (all: [Float], seconds: Double)?   // the recording being transcribed
+    private let results = NSLock()
+    private var finished: [Int: Result<String, Error>] = [:]   // per session; behind `results`
     private var chunkTimer: Timer?
     private var keyWatch: Timer?
     private var menuOpen = false
@@ -231,7 +235,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 AppStatus.shared.loading = nil
                 AppStatus.shared.fraction = nil
                 if !Onboarding.done {
-                    self.pill.show(.hint("\(Settings.shared.activeTrigger.symbol) to talk"), autoHide: 6)
+                    let k = Settings.shared.activeTrigger.symbol
+                    self.pill.show(.hint(AppStatus.shared.autoPaste ? "\(k) to talk" : "\(k) to talk, ⌘V to paste"), autoHide: 6)
                 } else if self.waitedForModel || Date().timeIntervalSince(began) > 5 {
                     // Say "ready" only to someone who waited for it.
                     self.pill.show(.done("\(id.title) is ready: \(Settings.shared.hint.lowercasedFirst)"), autoHide: 2.5)
@@ -284,6 +289,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .down: .down
         case .up: .up(held: keys.isRunning ? keys.heldFor : hotKey.heldFor)
         case .key(let code): .key(code)
+        case .paste: .paste
         }
         let (action, swallow) = trigger.handle(event, in: triggerPhase)
         switch action {
@@ -328,7 +334,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         session += 1
         consumed = 0
-        partials = []
         phase = .holding
         micLive = false
         announced = false
@@ -402,6 +407,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard !announced else { return }
         announced = true
         play("Tink")
+        if !AppStatus.shared.autoPaste {
+            promise.arm { [weak self] in self?.finishForPaste() }
+        }
         showRecording()
     }
 
@@ -425,10 +433,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let s = session
         asr.async { [weak self] in
             let text = (try? tr.transcribe(audio)) ?? ""
-            DispatchQueue.main.async {
-                guard let self, self.session == s, !text.isEmpty else { return }
-                self.partials.append(text)
-            }
+            if !text.isEmpty { self?.partials[s, default: []].append(text) }
         }
     }
 
@@ -437,45 +442,102 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         phase = .finishing
         let s = session
         DispatchQueue.main.asyncAfter(deadline: .now() + Timing.tail) { [weak self] in
-            guard let self, self.session == s else { return }
-            self.chunkTimer?.invalidate()
-            self.keyWatch?.invalidate()
-            let all = self.recorder.stop()
-            let seconds = Double(all.count) / Double(Transcriber.sampleRate)
-            self.play("Pop")
-            guard seconds > 0.4, let tr = self.engine else { self.cancel(silent: true); return }
-            let rest = Array(all[min(self.consumed, all.count)...])
+            guard let self, self.session == s, let (rest, tr) = self.stopRecording() else { return }
             self.phase = .processing
             self.pill.show(.working)
             self.asr.async {
                 // runs after any background pieces already queued on the same serial queue
-                let tail = Result { try tr.transcribe(rest) }
+                self.recognise(rest, with: tr, session: s)
                 DispatchQueue.main.async {
-                    guard self.session == s else { return }
-                    self.phase = .idle
-                    switch tail {
-                    case .success(let t):
-                        let text = (self.partials + [t]).filter { !$0.isEmpty }.joined(separator: " ")
-                        if text.isEmpty { self.pill.show(.cancelled, autoHide: 0.8); return }
-                        History.shared.add(text, seconds: seconds)
-                        RecordingArchive.save(all, text: text)
-                        Onboarding.dictated()
-                        if Paster.isTrusted(prompt: false) {
-                            Paster.paste(text)
-                            self.pill.show(.done(text), autoHide: 1.4)
-                        } else {
-                            Paster.copy(text)
-                            if Onboarding.showPasteHint() {
-                                self.pill.show(.hint("Copied. Press ⌘V to paste it. To paste by itself, choose Paste Automatically… in the menu bar."), autoHide: 7)
-                            } else {
-                                self.pill.show(.copied(text), autoHide: 2.5)
-                            }
-                        }
-                    case .failure(let error):
-                        self.pill.show(.message("Recognition failed: \(error.localizedDescription)"), autoHide: 4)
-                    }
+                    guard self.session == s, let result = self.takeResult(s) else { return }
+                    self.complete(result, pasted: false)
                 }
             }
+        }
+    }
+
+    /// Ends the recording: the audio not yet recognised, or nil when there was nothing to recognise.
+    private func stopRecording() -> ([Float], SpeechEngine)? {
+        chunkTimer?.invalidate()
+        keyWatch?.invalidate()
+        let all = recorder.stop()
+        let seconds = Double(all.count) / Double(Transcriber.sampleRate)
+        play("Pop")
+        guard seconds > 0.4, let tr = engine else { cancel(silent: true); return nil }
+        job = (all, seconds)
+        return (Array(all[min(consumed, all.count)...]), tr)
+    }
+
+    /// On `asr`: the last piece, joined to the pieces recognised during the session.
+    private func recognise(_ rest: [Float], with tr: SpeechEngine, session s: Int) {
+        let result = Result { try tr.transcribe(rest) }.map { tail in
+            ((partials.removeValue(forKey: s) ?? []) + [tail]).filter { !$0.isEmpty }.joined(separator: " ")
+        }
+        results.withLock { finished[s] = result }
+    }
+
+    private func takeResult(_ s: Int) -> Result<String, Error>? {
+        results.withLock { finished.removeValue(forKey: s) }
+    }
+
+    /// ⌘V into another app, with no Accessibility: it asks for the promised text, and waits while
+    /// this ends the recording and recognises it here and now.
+    private func finishForPaste() -> String? {
+        let s = session
+        switch phase {
+        case .holding, .handsFree, .maybeTap, .finishing:
+            session += 1   // a release on its way, or finish()'s own steps, stand down
+            Thread.sleep(forTimeInterval: Timing.tail)   // the last word, as finish() waits for it
+            guard let (rest, tr) = stopRecording() else { return nil }
+            asr.sync { recognise(rest, with: tr, session: s) }
+        case .processing:
+            session += 1
+            asr.sync {}   // the recognition under way
+        default:
+            return nil
+        }
+        guard let result = takeResult(s) else { return nil }
+        return complete(result, pasted: true)
+    }
+
+    /// The text is ready: paste it, or leave it on the clipboard, and say so.
+    @discardableResult
+    private func complete(_ result: Result<String, Error>, pasted: Bool) -> String? {
+        phase = .idle
+        let (all, seconds) = job ?? ([], 0)
+        job = nil
+        switch result {
+        case .success(let text):
+            if text.isEmpty {
+                DispatchQueue.main.async { self.promise.restore() }
+                pill.show(.cancelled, autoHide: 0.8)
+                return nil
+            }
+            History.shared.add(text, seconds: seconds)
+            RecordingArchive.save(all, text: text)
+            Onboarding.dictated()
+            if pasted {
+                // Pasted through the promise: the user's own clipboard comes back once the app has the text.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.promise.restore() }
+                pill.show(.done(text), autoHide: 1.4)
+            } else if Paster.isTrusted(prompt: false) {
+                if promise.isArmed { promise.restore() }   // Accessibility came on mid-dictation
+                Paster.paste(text)
+                pill.show(.done(text), autoHide: 1.4)
+            } else {
+                promise.drop()
+                Paster.copy(text)
+                if Onboarding.showPasteHint() {
+                    pill.show(.hint("Copied. Press ⌘V to paste it. To paste by itself, choose Paste Automatically… in the menu bar."), autoHide: 7)
+                } else {
+                    pill.show(.copied(text), autoHide: 2.5)
+                }
+            }
+            return text
+        case .failure(let error):
+            DispatchQueue.main.async { self.promise.restore() }
+            pill.show(.message("Recognition failed: \(error.localizedDescription)"), autoHide: 4)
+            return nil
         }
     }
 
@@ -484,6 +546,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         chunkTimer?.invalidate()
         keyWatch?.invalidate()
         recorder.discard()
+        job = nil
+        let s = session - 1
+        asr.async { [weak self] in self?.partials[s] = nil }
+        // Not from inside a paste request (finishForPaste): the clipboard is being read just then.
+        DispatchQueue.main.async { [weak self] in self?.promise.restore() }
         phase = .idle
         if silent { pill.hide() } else { play("Funk"); pill.show(.cancelled, autoHide: 0.8) }
     }

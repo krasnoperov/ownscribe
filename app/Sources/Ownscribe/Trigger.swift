@@ -4,7 +4,7 @@ import Foundation
 /// What the trigger key means, given where dictation is. Pure, so every key, mode and phase can be tested.
 struct Trigger {
     enum Phase { case idle, holding, maybeTap, handsFree, busy }   // busy: finishing or transcribing
-    enum Event: Equatable { case down, up(held: TimeInterval), key(Int64) }
+    enum Event: Equatable { case down, up(held: TimeInterval), key(Int64), paste }   // paste: ⌘V
     enum Action: Equatable {
         case none
         case start(handsFree: Bool)   // begin recording; hands-free at once for ⌥ Space in Toggle
@@ -57,6 +57,10 @@ struct Trigger {
             return (mode == .toggle ? .drop : .finish, false)  // Toggle ignores holds
         case (_, .up):
             ignoreNextUp = false
+            return (.none, false)
+        case (.handsFree, .paste):
+            return (.finish, true)   // ⌘V while listening hands-free: stop and paste the dictation
+        case (_, .paste):
             return (.none, false)
         case (.holding, .key(let code)) where !chord && mode == .auto && code == Int64(kVK_Space):
             ignoreNextUp = true
