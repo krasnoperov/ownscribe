@@ -62,17 +62,22 @@ final class Recorder {
     private let lock = NSLock()
     private var samples: [Float] = []
     private var levels: [Float] = []
-    private var converter: AVAudioConverter?
     private let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
+    /// Main thread only.
     private(set) var isRecording = false
 
     /// Engine work runs here, off the main thread: starting the input takes about half a second.
     private let queue = DispatchQueue(label: "ownscribe.audio", qos: .userInteractive)
 
+    /// `queue`'s own view of the session, so a device change never reads the main thread's flag.
+    private var running = false
+    /// The microphone this session started with, kept for restarts; `queue` only.
+    private var runningUID: String?
+
     /// Waiting for the first buffer; guarded by `lock`.
     private var pendingLive: (() -> Void)?
 
-    /// UID of the microphone to use; nil follows the system's default input. Read when recording starts.
+    /// UID of the microphone to use; nil follows the system's default input. Set on the main thread, read when recording starts.
     var preferredUID: String?
 
     /// Called on the main thread when the input changed and could not be restarted.
@@ -84,9 +89,9 @@ final class Recorder {
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
             guard let self else { return }
             self.queue.async {
-                guard self.isRecording else { return }
+                guard self.running else { return }
                 self.engine.inputNode.removeTap(onBus: 0)
-                do { try self.begin(onLive: nil) } catch {
+                do { try self.begin(uid: self.runningUID, onLive: nil) } catch {
                     DispatchQueue.main.async { self.onLost() }
                 }
             }
@@ -99,8 +104,12 @@ final class Recorder {
         guard !isRecording else { return }
         isRecording = true
         lock.withLock { samples = []; levels.removeAll() }   // not keepingCapacity: one long session would pin its peak
+        let uid = preferredUID   // read here: the property belongs to the main thread
         queue.async { [self] in
-            do { try begin(onLive: onLive) } catch {
+            running = true
+            runningUID = uid
+            do { try begin(uid: uid, onLive: onLive) } catch {
+                running = false
                 engine.inputNode.removeTap(onBus: 0)
                 DispatchQueue.main.async { self.isRecording = false; onError(error) }
             }
@@ -108,11 +117,11 @@ final class Recorder {
     }
 
     /// On `queue`: tap the current input and run the engine.
-    private func begin(onLive: (() -> Void)?) throws {
+    private func begin(uid: String?, onLive: (() -> Void)?) throws {
         let input = engine.inputNode
         // A microphone chosen in the menu. Left alone otherwise (the engine follows the system default),
         // and only switched when it differs: switching restarts the engine through a configuration change.
-        if let uid = preferredUID, var id = Microphones.device(uid: uid)?.id, let unit = input.audioUnit {
+        if let uid, var id = Microphones.device(uid: uid)?.id, let unit = input.audioUnit {
             var current = AudioDeviceID(0)
             var size = UInt32(MemoryLayout<AudioDeviceID>.size)
             AudioUnitGetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &current, &size)
@@ -122,11 +131,12 @@ final class Recorder {
             }
         }
         let format = input.outputFormat(forBus: 0)
-        converter = AVAudioConverter(from: format, to: target)
+        // Captured by this tap alone: a restart builds a new one for the new tap, so nothing is shared.
+        let converter = AVAudioConverter(from: format, to: target)
         if let onLive { lock.withLock { pendingLive = onLive } }
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
-            guard let self else { return }
-            self.append(buffer)
+            guard let self, let converter else { return }
+            self.append(buffer, converter)
             // The first buffer, even if a restart replaced the tap before it came.
             if let live = self.lock.withLock({ () -> (() -> Void)? in defer { self.pendingLive = nil }; return self.pendingLive }) {
                 DispatchQueue.main.async(execute: live)
@@ -142,6 +152,7 @@ final class Recorder {
         guard isRecording else { return [] }
         isRecording = false
         queue.sync {
+            running = false
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()
         }
@@ -154,6 +165,7 @@ final class Recorder {
         guard isRecording else { return }
         isRecording = false
         queue.async { [self] in
+            running = false
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()
         }
@@ -168,8 +180,7 @@ final class Recorder {
         lock.withLock { Array(levels.suffix(n)) }
     }
 
-    private func append(_ buffer: AVAudioPCMBuffer) {
-        guard let converter else { return }
+    private func append(_ buffer: AVAudioPCMBuffer, _ converter: AVAudioConverter) {
         let ratio = target.sampleRate / buffer.format.sampleRate
         let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 64
         guard let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { return }
