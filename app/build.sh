@@ -18,6 +18,10 @@ swift build -c release
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Ownscribe "$APP/Contents/MacOS/"
+# Symbols are 3.5 of the binary's 8 MB: keep them beside the app, for reading crash reports, not in it.
+rm -rf build/Ownscribe.dSYM
+dsymutil .build/release/Ownscribe -o build/Ownscribe.dSYM
+strip -x "$APP/Contents/MacOS/Ownscribe"
 cp Resources/Info.plist "$APP/Contents/"
 ICONSET=build/AppIcon.iconset
 mkdir -p "$ICONSET"

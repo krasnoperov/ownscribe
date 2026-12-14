@@ -44,6 +44,9 @@ xcrun notarytool submit "$DMG" --keychain-profile ownscribe --wait
 xcrun stapler staple "$DMG"
 spctl --assess --type open --context context:primary-signature --verbose "$DMG"
 
+# Symbols for this exact build, to read its crash reports later.
+ditto -c -k --keepParent build/Ownscribe.dSYM "build/Ownscribe-$VERSION.dSYM.zip"
+
 shasum -a 256 "$DMG" "$ZIP"
 echo "ready: $DMG $ZIP"
 echo "  cp $DMG build/Ownscribe.dmg; cp $ZIP build/Ownscribe.zip"
