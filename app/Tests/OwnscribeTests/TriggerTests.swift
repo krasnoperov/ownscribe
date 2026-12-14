@@ -111,6 +111,16 @@ struct ChordTests {
         #expect(held.actions.last != .finish)
     }
 
+    @Test func escapeGivesUpATranscription() {
+        var s = Session(chord: true, mode: .hold)
+        s.send(.down)
+        s.send(.up(held: 1))
+        #expect(s.phase == .busy)
+        let swallowed = s.send(.key(Int64(kVK_Escape)))
+        #expect(swallowed)
+        #expect(s.actions.last == .cancel)
+    }
+
     @Test func commandVPastesWhenHandsFreeOnly() {
         var h = Session(chord: true, mode: .auto)
         h.tap()

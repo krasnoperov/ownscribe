@@ -84,6 +84,15 @@ final class KeyTap {
 
     var isRunning: Bool { tap != nil }
 
+    /// Accessibility was turned off: the tap no longer sees keys, so it gives way to the hot key.
+    func stop() {
+        guard let tap else { return }
+        CGEvent.tapEnable(tap: tap, enable: false)
+        CFMachPortInvalidate(tap)
+        self.tap = nil
+        isDown = false
+    }
+
     /// Forget a press whose release never arrived.
     func reset() { isDown = false }
 
@@ -318,18 +327,12 @@ enum Permissions {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 
-    /// Calls `granted` once Accessibility is on. The system announces changes to the list with a
-    /// distributed notification, so nothing polls while the user takes their time.
-    static func whenAccessibilityGranted(_ granted: @escaping () -> Void) {
-        var token: NSObjectProtocol?
-        token = DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.apple.accessibility.api"), object: nil, queue: .main) { _ in
+    /// Calls `changed` with the new state whenever Accessibility is turned on or off. The system
+    /// announces changes to the list with a distributed notification, so nothing polls.
+    static func watchAccessibility(_ changed: @escaping (Bool) -> Void) {
+        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.apple.accessibility.api"), object: nil, queue: .main) { _ in
             // The notification comes just before the change takes effect.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                guard token != nil, Paster.isTrusted(prompt: false) else { return }
-                DistributedNotificationCenter.default().removeObserver(token!)
-                token = nil
-                granted()
-            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { changed(Paster.isTrusted(prompt: false)) }
         }
     }
 }

@@ -37,6 +37,8 @@ struct Trigger {
             return (.start(handsFree: handsFree), chord)
         case (.busy, .down):
             return (.none, chord)  // don't type a stray non-breaking space
+        case (.busy, .key(let code)) where code == Int64(kVK_Escape):
+            return (.cancel, true)   // a transcription that takes too long can be given up
         case (.handsFree, .down):
             ignoreNextUp = true
             return (.finish, chord)

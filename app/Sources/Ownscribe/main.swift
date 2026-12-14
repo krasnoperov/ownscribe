@@ -125,6 +125,7 @@ enum Timing {
     static let tail = 0.20            // keep recording after release so the last word is not clipped
     static let chunk = 25.0           // in long sessions, recognise finished pieces of about this length
     static let maxSession = 20 * 60.0
+    static let recognitionLimit = 20.0  // far longer than recognising a 25 s piece ever takes
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -136,7 +137,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let hotKey = HotKey()        // ⌥ Space until Accessibility is on
     private let pill = PillWindow()
     private let windows = WindowOpener()
-    private let asr = DispatchQueue(label: "ownscribe.asr", qos: .userInitiated)
+    /// Recognition, one piece at a time. Replaced if a recognition never comes back (see `recognitionStuck`).
+    private var asr = DispatchQueue(label: "ownscribe.asr", qos: .userInitiated)
+    private var lastSound = Date()   // when the recording last grew: a microphone can go quiet without an error
+    private var lastCount = 0
     private var engine: SpeechEngine?
     private var loadTask: Task<Void, Never>?
     private var bag = Set<AnyCancellable>()
@@ -147,7 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var trigger = Trigger()
     private var session = 0               // bumps on every start/cancel so stale callbacks are dropped
     private var consumed = 0              // samples already sent to background recognition
-    private var partials: [Int: [String]] = [:]   // per session; only touched on `asr`
+    private var partials: [Int: [String]] = [:]   // per session; behind `results`
     private let promise = ClipboardPromise()      // ⌘V without Accessibility
     private var job: (all: [Float], seconds: Double)?   // the recording being transcribed
     private let results = NSLock()
@@ -192,7 +196,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // the text waits on the clipboard. Accessibility is asked for once it is worth something.
         if !(Paster.isTrusted(prompt: false) && keys.start()) {
             hotKey.start()
-            Permissions.whenAccessibilityGranted { [weak self] in self?.accessibilityGranted() }
+        }
+        Permissions.watchAccessibility { [weak self] on in
+            guard let self else { return }
+            if on && !self.keys.isRunning { self.accessibilityGranted() }
+            if !on && self.keys.isRunning { self.accessibilityRevoked() }
         }
         if !Onboarding.done {
             pill.show(.hint("Getting ready…"), autoHide: 4)
@@ -277,10 +285,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pill.show(.hint("Auto-paste is on."), autoHide: 2)
     }
 
+    /// Accessibility was turned off while running: back to the hot key, and the clipboard for the text.
+    private func accessibilityRevoked() {
+        AppStatus.shared.autoPaste = false
+        keys.stop()
+        hotKey.start()
+        syncHotKeys()
+        if phase == .holding || phase == .handsFree || phase == .maybeTap { finish() }   // its keys can't end it now
+        rebuildMenu()
+    }
+
     /// The hot key sees only its own keys: Esc while dictating, Return while hands-free.
     private func syncHotKeys() {
         let recording = phase == .holding || phase == .handsFree || phase == .maybeTap
-        hotKey.listen(escape: recording, enter: phase == .handsFree)
+        hotKey.listen(escape: recording || phase == .processing, enter: phase == .handsFree)
     }
 
     // MARK: - Trigger key state machine
@@ -348,6 +366,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         phase = .holding
         micLive = false
         announced = false
+        lastCount = 0
         startedAt = Date()   // until the first sound: a slow microphone must not look like a 20-minute session
         let s = session
         // ⌥ Space is never accidental: show the pill at once, while the microphone wakes up.
@@ -438,6 +457,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if Date().timeIntervalSince(startedAt) > Timing.maxSession { finish(); return }
         let rate = Transcriber.sampleRate
         let total = recorder.count
+        // Sound stopped coming with no error (a device switch gone wrong): end with what there is,
+        // rather than record silence until the 20-minute cap.
+        if total != lastCount || !micLive { lastCount = total; lastSound = Date() }
+        else if Date().timeIntervalSince(lastSound) > 4 {
+            finish()
+            pill.show(.message("The microphone stopped sending sound."), autoHide: 4)
+            return
+        }
         guard total - consumed > Int(Timing.chunk) * rate else { return }
         let piece = recorder.slice(consumed..<total)
         let cut = Transcriber.quietCut(piece, in: (15 * rate)..<(Int(Timing.chunk) * rate))
@@ -446,7 +473,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let s = session
         asr.async { [weak self] in
             let text = (try? tr.transcribe(audio)) ?? ""
-            if !text.isEmpty { self?.partials[s, default: []].append(text) }
+            guard let self, !text.isEmpty else { return }
+            self.results.withLock { self.partials[s, default: []].append(text) }
         }
     }
 
@@ -458,6 +486,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self, self.session == s, let (rest, tr) = self.stopRecording() else { return }
             self.phase = .processing
             self.pill.show(.working)
+            // Recognition takes well under a second a minute of speech: this long means it is stuck.
+            DispatchQueue.main.asyncAfter(deadline: .now() + Timing.recognitionLimit) { [weak self] in
+                guard let self, self.session == s, self.phase == .processing else { return }
+                self.recognitionStuck()
+            }
             self.asr.async {
                 // runs after any background pieces already queued on the same serial queue
                 self.recognise(rest, with: tr, session: s)
@@ -483,10 +516,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// On `asr`: the last piece, joined to the pieces recognised during the session.
     private func recognise(_ rest: [Float], with tr: SpeechEngine, session s: Int) {
-        let result = Result { try tr.transcribe(rest) }.map { tail in
-            ((partials.removeValue(forKey: s) ?? []) + [tail]).filter { !$0.isEmpty }.joined(separator: " ")
+        let result = Result { try tr.transcribe(rest) }
+        results.withLock {
+            let parts = partials.removeValue(forKey: s) ?? []
+            finished[s] = result.map { (parts + [$0]).filter { !$0.isEmpty }.joined(separator: " ") }
         }
-        results.withLock { finished[s] = result }
     }
 
     private func takeResult(_ s: Int) -> Result<String, Error>? {
@@ -502,15 +536,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             session += 1   // a release on its way, or finish()'s own steps, stand down
             Thread.sleep(forTimeInterval: Timing.tail)   // the last word, as finish() waits for it
             guard let (rest, tr) = stopRecording() else { return nil }
-            asr.sync { recognise(rest, with: tr, session: s) }
+            let queue = asr
+            guard wait({ done in queue.async { self.recognise(rest, with: tr, session: s); done() } }) else { return nil }
         case .processing:
             session += 1
-            asr.sync {}   // the recognition under way
+            let queue = asr
+            guard wait({ done in queue.async { done() } }) else { return nil }   // the recognition under way
         default:
             return nil
         }
         guard let result = takeResult(s) else { return nil }
         return complete(result, pasted: true)
+    }
+
+    /// Runs `work` and waits for it to call back, at most `Timing.recognitionLimit`: the app pasting
+    /// waits with us, and a recognition that never ends must not freeze this one, or that one.
+    private func wait(_ work: (@escaping () -> Void) -> Void) -> Bool {
+        let done = DispatchSemaphore(value: 0)
+        work { done.signal() }
+        if done.wait(timeout: .now() + Timing.recognitionLimit) == .success { return true }
+        recognitionStuck()
+        return false
+    }
+
+    /// A recognition has not come back in far longer than it ever takes: give it up, and recognise
+    /// on a fresh queue with a fresh model, as the stuck call can't be stopped.
+    private func recognitionStuck() {
+        session += 1
+        phase = .idle
+        job = nil
+        let g = promise.generation
+        DispatchQueue.main.async { [weak self] in self?.promise.restore(of: g) }
+        pill.show(.message("Recognition got stuck and was given up. Reloading the model…"), autoHide: 5)
+        asr = DispatchQueue(label: "ownscribe.asr", qos: .userInitiated)
+        reloadModel()
     }
 
     /// The text is ready: paste it, or leave it on the clipboard, and say so.
@@ -563,7 +622,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recorder.discard()
         job = nil
         let s = session - 1
-        asr.async { [weak self] in self?.partials[s] = nil }
+        results.withLock { partials[s] = nil; finished[s] = nil }
         // Not from inside a paste request (finishForPaste): the clipboard is being read just then.
         let g = promise.generation
         DispatchQueue.main.async { [weak self] in self?.promise.restore(of: g) }
