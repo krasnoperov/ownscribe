@@ -13,7 +13,11 @@ let package = Package(
             name: "Ownscribe",
             dependencies: [.product(name: "FluidAudio", package: "FluidAudio")],
             path: "Sources/Ownscribe",
-            swiftSettings: [.swiftLanguageMode(.v5)],
+            swiftSettings: [
+                .swiftLanguageMode(.v5),
+                // Accelerate's current BLAS headers (the old ones are deprecated); 32-bit sizes still fit.
+                .unsafeFlags(["-Xcc", "-DACCELERATE_NEW_LAPACK"]),
+            ],
             linkerSettings: [.linkedFramework("Accelerate"), .linkedFramework("CoreML")]
         ),
         .testTarget(

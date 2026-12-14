@@ -178,6 +178,7 @@ enum AppPaths {
 }
 
 /// First steps, told once each in the pill: how to start, and, without Accessibility, how to paste.
+@MainActor
 enum Onboarding {
     private static let d = UserDefaults.standard
     /// Someone has dictated at least once: they know the shortcut.

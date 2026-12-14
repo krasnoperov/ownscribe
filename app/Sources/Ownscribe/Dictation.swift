@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Timing rules for dictation.
 enum Timing {
@@ -15,12 +16,34 @@ enum Timing {
     static let keyCheckAfter = 0.5
 }
 
-/// The speech model and the queue it runs on, one recognition at a time. A new one comes with every
-/// model load, so a recognition that never returns is left behind on a queue nobody uses.
-final class Recognizer {
-    let engine: SpeechEngine
-    let queue = DispatchQueue(label: "ownscribe.asr", qos: .userInitiated)
+/// The speech model and the queue it runs on, one recognition at a time, in order. A new one comes
+/// with every model load, so a recognition that never returns is left behind on a queue nobody uses.
+final class Recognizer: Sendable {
+    private let engine: SpeechEngine
+    private let queue = DispatchQueue(label: "ownscribe.asr", qos: .userInitiated)
     init(engine: SpeechEngine) { self.engine = engine }
+
+    /// Recognises after everything asked for before; `done` runs on the recognizer's queue.
+    func recognise(_ audio: [Float], then done: @escaping @Sendable (Result<String, Error>) -> Void) {
+        queue.async { [engine] in done(Result { try engine.transcribe(audio) }) }
+    }
+}
+
+/// What one dictation's recognitions leave: the pieces of a long session as they come, then the
+/// whole text. Written on the recognizer's queue, read on the main thread.
+private final class Transcript: Sendable {
+    private let state = Mutex<(pieces: [String], whole: Result<String, Error>?)>(([], nil))
+    /// Entered while the last piece is being recognised: a paste waits on it.
+    let pending = DispatchGroup()
+
+    func add(_ piece: String) { state.withLock { $0.pieces.append(piece) } }
+
+    /// The last piece: joined to the others, it is the text.
+    func finish(with last: Result<String, Error>) {
+        state.withLock { s in s.whole = last.map { (s.pieces + [$0]).filter { !$0.isEmpty }.joined(separator: " ") } }
+    }
+
+    var whole: Result<String, Error>? { state.withLock { $0.whole } }
 }
 
 @MainActor
@@ -49,7 +72,8 @@ final class Dictation {
         case micNeverStarted
         case stuck                   // recognition never came back
     }
-    enum EndReason { case timeLimit, silence }
+    /// Why a recording must end now: the session cap, a microphone gone quiet, or one gone away.
+    enum EndReason { case timeLimit, silence, micLost }
 
     weak var delegate: DictationDelegate?
     /// When the sound began (until then, the press).
@@ -66,11 +90,7 @@ final class Dictation {
     private var lastSound = Date()
     private var audio: (all: [Float], seconds: Double) = ([], 0)
 
-    // Written on the recognizer's queue.
-    private let lock = NSLock()
-    nonisolated(unsafe) private var pieces: [String] = []                 // behind `lock`
-    nonisolated(unsafe) private var result: Result<String, Error>?        // behind `lock`
-    private let recognised = DispatchGroup()
+    private let transcript = Transcript()
 
     init(recorder: AudioSource, recognizer: Recognizer) {
         self.recorder = recorder
@@ -78,8 +98,7 @@ final class Dictation {
     }
 
     func start(microphone uid: String?) {
-        recorder.preferredUID = uid
-        recorder.start(onLive: { [weak self] in
+        recorder.start(microphone: uid, onLive: { [weak self] in
             guard let self, self.stage == .recording || self.stage == .finishing else { return }
             self.isLive = true
             self.startedAt = Date()
@@ -87,6 +106,9 @@ final class Dictation {
         }, onError: { [weak self] error in
             guard let self, self.stage == .recording || self.stage == .finishing else { return }
             self.end(.micFailed(error))
+        }, onLost: { [weak self] in
+            guard let self, self.stage == .recording || self.stage == .finishing else { return }
+            self.delegate?.dictation(self, needsToEndBecause: .micLost)
         })
         ticker = Timer.every(1) { [weak self] _ in self?.tick() }
         after(Timing.micStartLimit) { d in
@@ -122,7 +144,7 @@ final class Dictation {
         case .ended:
             return nil
         }
-        guard recognised.wait(timeout: .now() + Timing.pasteLimit) == .success, let outcome = takeOutcome() else { return nil }
+        guard transcript.pending.wait(timeout: .now() + Timing.pasteLimit) == .success, let outcome = takeOutcome() else { return nil }
         stage = .ended
         return outcome
     }
@@ -160,11 +182,8 @@ final class Dictation {
         let cut = Transcriber.quietCut(piece, in: (15 * rate)..<(Int(Timing.chunk) * rate))
         let audio = Array(piece[..<cut])
         consumed += cut
-        let engine = recognizer.engine
-        recognizer.queue.async { [weak self] in
-            let text = (try? engine.transcribe(audio)) ?? ""
-            guard let self, !text.isEmpty else { return }
-            self.lock.withLock { self.pieces.append(text) }
+        recognizer.recognise(audio) { [transcript] result in
+            if case .success(let text) = result, !text.isEmpty { transcript.add(text) }
         }
     }
 
@@ -181,20 +200,16 @@ final class Dictation {
         stage = .recognising
         delegate?.dictationStopped(self, recognising: true)
         let rest = Array(all[min(consumed, all.count)...])
-        let engine = recognizer.engine
-        recognised.enter()
-        // After any pieces still queued: the queue is serial.
-        recognizer.queue.async { [weak self] in
-            let tail = Result { try engine.transcribe(rest) }
-            guard let self else { return }
-            self.lock.withLock {
-                self.result = tail.map { (self.pieces + [$0]).filter { !$0.isEmpty }.joined(separator: " ") }
-            }
-            self.recognised.leave()
-            DispatchQueue.main.async {
-                guard self.stage == .recognising, let outcome = self.takeOutcome() else { return }
-                self.end(outcome)
-            }
+        let recognised: @MainActor @Sendable () -> Void = { [weak self] in
+            guard let self, self.stage == .recognising, let outcome = self.takeOutcome() else { return }
+            self.end(outcome)
+        }
+        transcript.pending.enter()
+        // After any pieces still queued: the recognizer takes them in order.
+        recognizer.recognise(rest) { [transcript] last in
+            transcript.finish(with: last)
+            transcript.pending.leave()
+            DispatchQueue.main.async(execute: recognised)
         }
         // Recognition takes well under a second a minute of speech: this long means it is stuck.
         after(Timing.recognitionLimit) { d in
@@ -204,7 +219,7 @@ final class Dictation {
     }
 
     private func takeOutcome() -> Outcome? {
-        guard let result = lock.withLock({ self.result }) else { return nil }
+        guard let result = transcript.whole else { return nil }
         switch result {
         case .success(let text): return text.isEmpty ? .noWords : .text(text, audio: audio.all, seconds: audio.seconds)
         case .failure(let error): return .failed(error)

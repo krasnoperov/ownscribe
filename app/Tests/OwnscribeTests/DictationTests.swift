@@ -1,38 +1,42 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import Ownscribe
 
 /// A microphone that hands over whatever the test puts in it.
 private final class FakeMic: AudioSource {
-    var preferredUID: String?
-    private(set) var isRecording = false
     var samples: [Float] = []
     var live = true
     private(set) var discarded = false
+    private(set) var lose: (() -> Void)?
 
     var count: Int { samples.count }
-    func start(onLive: @escaping () -> Void, onError: @escaping (Error) -> Void) {
-        isRecording = true
+    func start(microphone uid: String?, onLive: @escaping () -> Void, onError: @escaping (Error) -> Void,
+               onLost: @escaping () -> Void) {
+        lose = onLost
         if live { DispatchQueue.main.async(execute: onLive) }
     }
-    func stop() -> [Float] { isRecording = false; return samples }
-    func discard() { isRecording = false; discarded = true }
+    func stop() -> [Float] { samples }
+    func discard() { discarded = true }
     func slice(_ range: Range<Int>) -> [Float] { Array(samples[range]) }
     func recentLevels(_ n: Int) -> [Float] { [] }
 }
 
 /// Recognises a recording as the words it was told to, one call after another.
-private final class FakeEngine: @unchecked Sendable, SpeechEngine {
-    var replies: [Result<String, Error>]
-    private(set) var calls = 0
-    init(_ replies: [Result<String, Error>]) { self.replies = replies }
+private final class FakeEngine: SpeechEngine {
+    let replies: [Result<String, Error>]
+    private let calls = Mutex(0)
+    /// If set, each recognition waits for it: the test decides when an answer comes.
+    let gate: DispatchSemaphore?
+    init(_ replies: [Result<String, Error>], gate: DispatchSemaphore? = nil) { self.replies = replies; self.gate = gate }
     func transcribe(_ samples: [Float]) throws -> String {
-        defer { calls += 1 }
-        return try replies[min(calls, replies.count - 1)].get()
+        gate?.wait()
+        let n = calls.withLock { n in defer { n += 1 }; return n }
+        return try replies[min(n, replies.count - 1)].get()
     }
 }
 
-private struct Broken: Error {}
+private struct Broken: Error, Sendable {}
 
 /// Writes down what the dictation tells its delegate.
 @MainActor
@@ -40,7 +44,7 @@ private final class Listener: DictationDelegate {
     var events: [String] = []
     var outcome: Dictation.Outcome?
     func dictationIsLive(_ d: Dictation) { events.append("live") }
-    func dictation(_ d: Dictation, needsToEndBecause reason: Dictation.EndReason) { events.append("needsToEnd") }
+    func dictation(_ d: Dictation, needsToEndBecause reason: Dictation.EndReason) { events.append("needsToEnd(\(reason))") }
     func dictationStopped(_ d: Dictation, recognising: Bool) { events.append(recognising ? "stopped" : "stopped-short") }
     func dictation(_ d: Dictation, endedWith outcome: Dictation.Outcome) { events.append("ended"); self.outcome = outcome }
 }
@@ -112,6 +116,18 @@ struct DictationTests {
         #expect(mic.discarded)
     }
 
+    @Test func aMicrophoneGoneAwayAsksToEnd() async {
+        let (d, mic, listener) = make(FakeEngine([.success("what was said")]))
+        d.start(microphone: nil)
+        await settle { d.isLive }
+        mic.lose?()
+        #expect(listener.events == ["live", "needsToEnd(micLost)"])
+        d.finish()   // what the controller does
+        await settle { listener.outcome != nil }
+        guard case .text(let text, _, _) = listener.outcome else { Issue.record("no text"); return }
+        #expect(text == "what was said")
+    }
+
     @Test func finishNowHandsTheTextOverWithoutTheDelegate() async {
         let (d, _, listener) = make(FakeEngine([.success("pasted at once")]))
         d.start(microphone: nil)
@@ -125,10 +141,13 @@ struct DictationTests {
     }
 
     @Test func finishNowWhileRecognisingTakesThatResult() async {
-        let (d, _, listener) = make(FakeEngine([.success("already on its way")]))
+        let gate = DispatchSemaphore(value: 0)
+        let (d, _, listener) = make(FakeEngine([.success("already on its way")], gate: gate))
         d.start(microphone: nil)
         d.finish()
         await settle { listener.events.contains("stopped") }
+        // The recognition is under way and has not answered: let it, while the paste waits.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) { gate.signal() }
         let outcome = d.finishNow()
         guard case .text(let text, _, _) = outcome else { Issue.record("no text"); return }
         #expect(text == "already on its way")

@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 
+@MainActor
 enum Paster {
     /// A copy of what the clipboard holds now, to put back later.
     static func snapshot() -> [NSPasteboardItem] {
@@ -48,8 +49,8 @@ enum Paster {
     }
 
     static func isTrusted(prompt: Bool) -> Bool {
-        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        return AXIsProcessTrustedWithOptions([key: prompt] as CFDictionary)
+        // The value of kAXTrustedCheckOptionPrompt, a C global Swift 6 won't read from a main-actor type.
+        AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": prompt] as CFDictionary)
     }
 }
 

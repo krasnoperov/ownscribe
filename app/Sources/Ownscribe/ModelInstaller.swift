@@ -8,7 +8,8 @@ import Foundation
 /// and a map of which checkpoint tensor goes where in the encoder's weight.bin. The checkpoint is
 /// downloaded from its original Hugging Face repo at a pinned revision and checked by sha256; the
 /// assembled weight.bin is checked against the hash of the model we tested.
-final class ModelInstaller {
+/// Sendable: a recipe read once, and plain values.
+final class ModelInstaller: Sendable {
     struct FileInfo: Decodable { let sha256: String; let size: Int }
     struct Source: Decodable { let repo: String; let revision: String; let files: [String: FileInfo] }
     struct Fill: Decodable { let offset: Int; let length: Int; let tensor: String; let transpose: Bool }

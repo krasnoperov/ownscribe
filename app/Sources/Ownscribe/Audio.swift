@@ -66,15 +66,15 @@ enum Microphones {
     }
 }
 
-/// Microphone capture to 16 kHz mono Float32. The engine runs only while recording.
 /// What a dictation needs from the microphone: 16 kHz mono samples, gathered from `start` until `stop`.
 protocol AudioSource: AnyObject {
-    var preferredUID: String? { get set }
-    var isRecording: Bool { get }
     /// Samples so far.
     var count: Int { get }
-    /// `onLive` with the first sound, `onError` if the microphone can't start; both on the main thread.
-    func start(onLive: @escaping () -> Void, onError: @escaping (Error) -> Void)
+    /// Records from the microphone with this UID, or the system's default input if nil. On the main
+    /// thread: `onLive` with the first sound, `onError` if the microphone can't start, `onLost` if it
+    /// went away mid-recording and none could take its place.
+    func start(microphone uid: String?, onLive: @escaping () -> Void, onError: @escaping (Error) -> Void,
+               onLost: @escaping () -> Void)
     /// Everything recorded since `start`.
     func stop() -> [Float]
     func discard()
@@ -82,14 +82,13 @@ protocol AudioSource: AnyObject {
     func recentLevels(_ n: Int) -> [Float]
 }
 
-extension Recorder: AudioSource {}
-
 enum RecorderError: LocalizedError {
     case noInput
     var errorDescription: String? { "no microphone is available" }
 }
 
-final class Recorder {
+/// Microphone capture to 16 kHz mono Float32. The engine runs only while recording.
+final class Recorder: AudioSource {
     private let engine = AVAudioEngine()
     private let lock = NSLock()
     private var samples: [Float] = []
@@ -113,11 +112,8 @@ final class Recorder {
     /// Waiting for the first buffer; guarded by `lock`.
     private var pendingLive: (() -> Void)?
 
-    /// UID of the microphone to use; nil follows the system's default input. Set on the main thread, read when recording starts.
-    var preferredUID: String?
-
-    /// Called on the main thread when the input changed and could not be restarted.
-    var onLost: () -> Void = {}
+    /// This recording's `onLost`; main thread only.
+    private var lost: (() -> Void)?
 
     init() {
         // Headsets come and go, and a Bluetooth mic switches profile when opened: the engine stops
@@ -128,21 +124,21 @@ final class Recorder {
             self.queue.async {
                 guard self.running, mine == self.lock.withLock({ self.restarts }) else { return }
                 do { try self.begin(uid: self.runningUID, onLive: nil) } catch {
-                    DispatchQueue.main.async { self.onLost() }
+                    DispatchQueue.main.async { self.lost?() }
                 }
             }
         }
     }
 
-    /// Starts capture in the background. `onLive` fires on the main thread with the first audio buffer,
-    /// `onError` if the microphone can't start.
-    func start(onLive: @escaping () -> Void, onError: @escaping (Error) -> Void) {
+    /// Starts capture in the background (see `AudioSource`).
+    func start(microphone uid: String?, onLive: @escaping () -> Void, onError: @escaping (Error) -> Void,
+               onLost: @escaping () -> Void) {
         guard !isRecording else { return }
         isRecording = true
+        lost = onLost
         generation += 1
         let gen = generation
         lock.withLock { samples = []; levels.removeAll() }   // not keepingCapacity: one long session would pin its peak
-        let uid = preferredUID   // read here: the property belongs to the main thread
         queue.async { [self] in
             running = true
             runningUID = uid
@@ -151,6 +147,7 @@ final class Recorder {
                 DispatchQueue.main.async {
                     guard self.generation == gen else { return }   // a later start owns the flag now
                     self.isRecording = false
+                    self.lost = nil
                     onError(error)
                 }
             }
@@ -199,6 +196,7 @@ final class Recorder {
     func stop() -> [Float] {
         guard isRecording else { return [] }
         isRecording = false
+        lost = nil
         let all = lock.withLock { defer { samples = [] }; return samples }
         queue.async { [self] in stopEngine() }
         return all

@@ -70,9 +70,8 @@ final class AppController: DictationDelegate {
         }.store(in: &bag)
 
         AVCaptureDevice.requestAccess(for: .audio) { _ in }
-        // The microphone could not be brought back (see Recorder), the Mac is going to sleep, the screen
-        // locks: end the recording with what there is rather than leave it running unattended.
-        recorder.onLost = { [weak self] in self?.finish() }
+        // The Mac is going to sleep, the screen locks: end the recording with what there is rather than
+        // leave it running unattended. (A microphone gone for good: the dictation says so itself.)
         // (Observers on the main queue: on the main actor.)
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.finish() }

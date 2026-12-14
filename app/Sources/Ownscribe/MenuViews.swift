@@ -1,10 +1,12 @@
 import AppKit
 
+@MainActor
 extension Timer {
     /// A repeating timer that also runs while a menu is open (event-tracking mode), unlike scheduledTimer.
     @discardableResult
-    static func every(_ interval: TimeInterval, _ block: @escaping (Timer) -> Void) -> Timer {
-        let t = Timer(timeInterval: interval, repeats: true, block: block)
+    static func every(_ interval: TimeInterval, _ block: @escaping @MainActor @Sendable (Timer) -> Void) -> Timer {
+        // On the main run loop, so on the main actor.
+        let t = Timer(timeInterval: interval, repeats: true) { t in MainActor.assumeIsolated { block(t) } }
         RunLoop.main.add(t, forMode: .common)
         return t
     }
@@ -12,6 +14,7 @@ extension Timer {
 
 /// Rows for the menu bar menu that hold real controls, laid out on the menu's own text inset,
 /// in the style of the system's Wi-Fi and Sound menus.
+@MainActor
 enum MenuRows {
     static let width: CGFloat = 280
     /// Where an item's title starts when the menu has a checkmark column, and where its shortcuts end.
@@ -125,7 +128,8 @@ enum MenuRows {
         return item(pinned(seg, top: 2, bottom: 6), height: 30)
     }
 
-    private static func pinned(_ content: NSView, top: CGFloat, bottom: CGFloat, leading: CGFloat = leading) -> NSView {
+    private static func pinned(_ content: NSView, top: CGFloat, bottom: CGFloat, leading: CGFloat? = nil) -> NSView {
+        let leading = leading ?? Self.leading
         let box = NSView()
         content.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(content)

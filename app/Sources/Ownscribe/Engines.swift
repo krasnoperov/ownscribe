@@ -1,6 +1,7 @@
 import CoreML
 import FluidAudio
 import Foundation
+import Synchronization
 
 /// Anything that turns 16 kHz mono samples into text. Called on one serial background queue (a
 /// `Recognizer`'s), never two calls at once: that is what makes passing one between threads safe.
@@ -8,7 +9,7 @@ protocol SpeechEngine: AnyObject, Sendable {
     func transcribe(_ samples: [Float]) throws -> String
 }
 
-extension Transcriber: @unchecked Sendable, SpeechEngine {}
+extension Transcriber: SpeechEngine {}
 
 /// The speech models the app can use, by the name Settings keeps. Everything else about a model
 /// is in its `SpeechModel`: adding one is a case here, a line in `model`, and its own type.
@@ -104,7 +105,8 @@ struct ParakeetModel: SpeechModel {
 
 /// What every model has in common: removing, measuring, loading and warming up.
 enum ModelStore {
-    typealias Progress = (String, Double?) -> Void
+    /// What it is doing, and how far (nil: no telling). Called from any thread.
+    typealias Progress = @Sendable (String, Double?) -> Void
 
     /// Slow only the first time after the app or the model changes; macOS caches the result.
     static let preparing = "Compiling for the Neural Engine…"
@@ -137,7 +139,7 @@ enum ModelStore {
         return engine
     }
 
-    static func background<T>(_ work: @escaping () throws -> T) async throws -> T {
+    static func background<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { cont in
             DispatchQueue.global(qos: .userInitiated).async { cont.resume(with: Result { try work() }) }
         }
@@ -145,7 +147,8 @@ enum ModelStore {
 }
 
 /// Parakeet Ultra through FluidAudio (Core ML; encoder on the Neural Engine).
-final class ParakeetEngine: @unchecked Sendable, SpeechEngine {
+/// Sendable as it is: all it holds is FluidAudio's manager, an actor.
+final class ParakeetEngine: SpeechEngine {
     static let version = AsrModelVersion.ultra
     static let directory = AsrModels.defaultCacheDirectory(for: version)
     static var isInstalled: Bool { AsrModels.modelsExist(at: directory, version: version) }
@@ -171,22 +174,20 @@ final class ParakeetEngine: @unchecked Sendable, SpeechEngine {
         // Parakeet wants at least a second of audio; pad short phrases with silence.
         var audio = samples
         if audio.count < Transcriber.sampleRate { audio += [Float](repeating: 0, count: Transcriber.sampleRate - audio.count) }
-        let box = ResultBox()
+        let box = Mutex<Result<String, Error>?>(nil)
         let done = DispatchSemaphore(value: 0)
         let manager = self.manager
         Task.detached {
             do {
                 var state = TdtDecoderState.make()
                 let r = try await manager.transcribe(audio, decoderState: &state)
-                box.value = .success(r.text.trimmingCharacters(in: .whitespacesAndNewlines))
+                box.withLock { $0 = .success(r.text.trimmingCharacters(in: .whitespacesAndNewlines)) }
             } catch {
-                box.value = .failure(error)
+                box.withLock { [error] in $0 = .failure(error) }
             }
             done.signal()
         }
         done.wait()
-        return try box.value!.get()
+        return try box.withLock { $0! }.get()
     }
-
-    private final class ResultBox: @unchecked Sendable { var value: Result<String, Error>? }
 }

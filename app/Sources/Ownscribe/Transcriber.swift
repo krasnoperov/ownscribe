@@ -3,7 +3,9 @@ import CoreML
 import Foundation
 
 /// GigaAM-v4 RNN-T (e2e head): Core ML mel + encoder, greedy RNN-T decoding on the CPU.
-final class Transcriber {
+/// Unchecked only because Core ML's `MLModel` isn't marked Sendable: everything here is a `let` set
+/// up in `init`, and a `Recognizer` calls one transcription at a time.
+final class Transcriber: @unchecked Sendable {
     static let sampleRate = 16_000
     /// Longest piece the encoder accepts: 3000 mel frames.
     static let maxChunkSamples = 3000 * 160 + 160
@@ -31,7 +33,7 @@ final class Transcriber {
     }
 
     private let mel: MLModel
-    private var encoders: [Int: MLModel] = [:]
+    private let encoders: [Int: MLModel]
     private let buckets: [Int]
     private let cfg: Config
     private let vocab: [String]
@@ -78,12 +80,12 @@ final class Transcriber {
         tensorSize = sizes
 
         let encURL = modelDir.appendingPathComponent("Encoder.mlmodelc")
-        for b in buckets {
+        encoders = try Dictionary(uniqueKeysWithValues: buckets.map { b in
             let c = MLModelConfiguration()
             c.computeUnits = computeUnits
             c.functionName = "t\(b)"
-            encoders[b] = try MLModel(contentsOf: encURL, configuration: c)
-        }
+            return (b, try MLModel(contentsOf: encURL, configuration: c))
+        })
     }
 
     /// Transcribe 16 kHz mono float samples. Audio longer than ~30 s is split at quiet points.

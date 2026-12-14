@@ -106,6 +106,7 @@ struct PillRoot: View {
 
 /// Between states the old content fades out before the new fades in: no two texts on top of each other.
 /// Only opacity, so it stays with Reduce Motion on: a dissolve is what Apple suggests in place of motion.
+@MainActor
 let pillSwap = AnyTransition.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.1).delay(0.05)),
                                         removal: .opacity.animation(.easeOut(duration: 0.05)))
 
@@ -519,7 +520,7 @@ final class PillWindow {
                 ghost.animator().setFrame(NSRect(x: frame.midX - w / 2, y: frame.minY, width: w, height: frame.height), display: true)
             }
             ghost.animator().alphaValue = 0
-        }, completionHandler: { ghost.orderOut(nil) })
+        }, completionHandler: { MainActor.assumeIsolated { ghost.orderOut(nil) } })
     }
 
     /// For --demo-pill --snapshot: the pill as drawn, and where it sits on its screen.
@@ -583,6 +584,7 @@ final class PillWindow {
 }
 
 /// The panel centred on the remembered spot, kept inside the screen's usable area.
+@MainActor
 private func movedFrame(_ place: CGPoint, size: CGSize, on screen: NSScreen) -> NSRect {
     let f = screen.frame, v = screen.visibleFrame
     let x = min(max(f.minX + place.x * f.width - size.width / 2, v.minX), v.maxX - size.width)

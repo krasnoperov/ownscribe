@@ -262,6 +262,7 @@ final class HotKey {
     }
 }
 
+@MainActor
 enum Permissions {
     private static let askedKey = "askedForAccessibility"
 
@@ -277,10 +278,12 @@ enum Permissions {
 
     /// Calls `changed` with the new state whenever Accessibility is turned on or off. The system
     /// announces changes to the list with a distributed notification, so nothing polls.
-    static func watchAccessibility(_ changed: @escaping (Bool) -> Void) {
+    static func watchAccessibility(_ changed: @escaping @MainActor @Sendable (Bool) -> Void) {
         DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.apple.accessibility.api"), object: nil, queue: .main) { _ in
             // The notification comes just before the change takes effect.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { changed(Paster.isTrusted(prompt: false)) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                MainActor.assumeIsolated { changed(Paster.isTrusted(prompt: false)) }
+            }
         }
     }
 }
