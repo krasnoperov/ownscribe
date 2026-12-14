@@ -1,8 +1,9 @@
-// Static site: Workers static assets only, no code.
+// Static site: Workers static assets, plus worker.js for the video alone (byte ranges, for Safari).
 {
   "name": "ownscribe-site",
   "account_id": "2d61278ad8b69df60cde602758926e14",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./public", "not_found_handling": "404-page" },
+  "main": "worker.js",
+  "assets": { "directory": "./public", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/demo.mp4"] },
   "routes": [{ "pattern": "ownscribe.krasnoperov.me", "custom_domain": true }]
 }
