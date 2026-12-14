@@ -86,6 +86,12 @@ enum Brand {
     }
 }
 
+/// OWNSCRIBE_REDUCE_MOTION=1: behave as if Reduce Motion were on, to check that look without the system setting.
+private let forceReduceMotion = env["OWNSCRIBE_REDUCE_MOTION"] == "1"
+
+/// Reduce Motion, for AppKit animations: read when animating, so a change in Settings applies at once.
+var reduceMotionNow: Bool { forceReduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
 /// Shown when the pill floats near the bottom, or hangs from the top edge.
 struct PillRoot: View {
     @ObservedObject var model: PillModel
@@ -98,6 +104,7 @@ struct PillRoot: View {
 }
 
 /// Between states the old content fades out before the new fades in: no two texts on top of each other.
+/// Only opacity, so it stays with Reduce Motion on: a dissolve is what Apple suggests in place of motion.
 let pillSwap = AnyTransition.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.1).delay(0.05)),
                                         removal: .opacity.animation(.easeOut(duration: 0.05)))
 
@@ -211,6 +218,9 @@ private extension PillModel.Mode {
 /// The floating capsule near the bottom of the screen.
 struct PillView: View {
     @ObservedObject var model: PillModel
+    // The system value follows changes in Settings by itself; on macOS it cannot be overridden from outside.
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    private var reduceMotion: Bool { systemReduceMotion || forceReduceMotion }
     /// Smaller, for the top of a screen without a notch.
     var compact = false
     static let bars = 28
@@ -242,10 +252,12 @@ struct PillView: View {
         .shadow(color: .black.opacity(0.18), radius: compact ? 6 : 12, y: compact ? 3 : 8)
         .contentShape(Capsule())
         .modifier(DragsPill(model: model))
-        .offset(y: model.tucked ? -Self.compactShadowRoom : 0)
+        // Reduce Motion: no drop from under the island, only the fade in.
+        .offset(y: model.tucked && !reduceMotion ? -Self.compactShadowRoom : 0)
         .opacity(model.tucked ? 0 : 1)
         .padding(compact ? Self.compactShadowRoom : Self.shadowRoom)
-        .animation(.easeOut(duration: 0.15), value: model.mode)
+        // Reduce Motion: the capsule takes its new size at once; the content still cross-fades (pillSwap).
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: model.mode)
         .fixedSize()
     }
 }
@@ -254,6 +266,8 @@ struct PillView: View {
 /// with a notch: the controls sit either side of the notch.
 struct TopPillView: View {
     @ObservedObject var model: PillModel
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    private var reduceMotion: Bool { systemReduceMotion || forceReduceMotion }
     static let ear: CGFloat = 6       // concave corners where it meets the top edge
     static let side: CGFloat = 78     // each side of the notch, so the notch stays centred
 
@@ -274,7 +288,7 @@ struct TopPillView: View {
         .contentShape(Rectangle())
         .modifier(DragsPill(model: model))
         .environment(\.colorScheme, .dark)
-        .animation(.easeOut(duration: 0.15), value: model.mode)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: model.mode)
         .fixedSize()
     }
 }
@@ -303,7 +317,8 @@ struct IslandShape: Shape {
 struct RecordDot: View {
     let live: Bool
     @State private var dim = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    private var reduceMotion: Bool { systemReduceMotion || forceReduceMotion }
 
     var body: some View {
         Circle()
@@ -320,6 +335,8 @@ struct Waveform: View {
     let levels: [Float]
     let count: Int
     var tallest: CGFloat = 19
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    private var reduceMotion: Bool { systemReduceMotion || forceReduceMotion }
     var body: some View {
         HStack(alignment: .center, spacing: 2.5) {
             ForEach(0..<count, id: \.self) { i in
@@ -327,8 +344,9 @@ struct Waveform: View {
                 let v = idx >= 0 ? CGFloat(levels[idx]) : 0
                 Capsule().fill(.primary.opacity(0.55))
                     // Only the bar heights: a view-wide animation would also hurry the bars' position
-                    // ahead of the rest of the pill while it resizes.
-                    .animation(.linear(duration: 0.06)) { $0.frame(width: 1.5, height: 2 + v * (tallest - 2)) }
+                    // ahead of the rest of the pill while it resizes. Reduce Motion: the levels still show,
+                    // each bar just steps to its height instead of gliding there.
+                    .animation(reduceMotion ? nil : .linear(duration: 0.06)) { $0.frame(width: 1.5, height: 2 + v * (tallest - 2)) }
             }
         }
         .frame(height: tallest + 3)
@@ -489,10 +507,13 @@ final class PillWindow {
         ghost.setFrame(frame, display: false)
         ghost.orderFrontRegardless()
         let w = max(model.notch.width, 40)
+        let still = reduceMotionNow   // Reduce Motion: the island just fades where it is
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.22
             ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            ghost.animator().setFrame(NSRect(x: frame.midX - w / 2, y: frame.minY, width: w, height: frame.height), display: true)
+            if !still {
+                ghost.animator().setFrame(NSRect(x: frame.midX - w / 2, y: frame.minY, width: w, height: frame.height), display: true)
+            }
             ghost.animator().alphaValue = 0
         }, completionHandler: { ghost.orderOut(nil) })
     }
@@ -545,7 +566,8 @@ final class PillWindow {
             : NSRect(x: screen.visibleFrame.midX - width / 2, y: screen.visibleFrame.minY + 48, width: width, height: size.height)
         // The capsule eases to its new width inside the panel (centred). When it gets narrower,
         // keep the panel wide until it has, or the panel's edges would clip it.
-        if panel.isVisible, panel.frame.width > width, abs(panel.frame.midX - target.midX) < 1 {
+        // With Reduce Motion it jumps to its width, so the panel can too.
+        if panel.isVisible, !reduceMotionNow, panel.frame.width > width, abs(panel.frame.midX - target.midX) < 1 {
             panel.setFrame(target.insetBy(dx: (width - panel.frame.width) / 2, dy: 0), display: true)
             let work = DispatchWorkItem { [weak self] in self?.panel.setFrame(target, display: true) }
             shrinkWork = work
