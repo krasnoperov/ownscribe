@@ -67,6 +67,23 @@ enum Microphones {
 }
 
 /// Microphone capture to 16 kHz mono Float32. The engine runs only while recording.
+/// What a dictation needs from the microphone: 16 kHz mono samples, gathered from `start` until `stop`.
+protocol AudioSource: AnyObject {
+    var preferredUID: String? { get set }
+    var isRecording: Bool { get }
+    /// Samples so far.
+    var count: Int { get }
+    /// `onLive` with the first sound, `onError` if the microphone can't start; both on the main thread.
+    func start(onLive: @escaping () -> Void, onError: @escaping (Error) -> Void)
+    /// Everything recorded since `start`.
+    func stop() -> [Float]
+    func discard()
+    func slice(_ range: Range<Int>) -> [Float]
+    func recentLevels(_ n: Int) -> [Float]
+}
+
+extension Recorder: AudioSource {}
+
 enum RecorderError: LocalizedError {
     case noInput
     var errorDescription: String? { "no microphone is available" }

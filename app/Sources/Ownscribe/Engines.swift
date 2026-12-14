@@ -67,6 +67,19 @@ enum ModelStore {
     /// Settings can check what is installed with a file-exists call.
     private static let gigaam = Result { try makeInstaller() }
 
+    /// GigaAM's installer, from the recipe in the app (or OWNSCRIBE_RECIPES, for development).
+    static func makeInstaller() throws -> ModelInstaller {
+        let recipes = ProcessInfo.processInfo.environment["OWNSCRIBE_RECIPES"].map { URL(fileURLWithPath: $0) }
+            ?? Bundle.main.resourceURL!.appendingPathComponent("Recipes")
+        return try ModelInstaller(recipeDir: recipes.appendingPathComponent("gigaam-v4-rnnt"))
+    }
+
+    /// Where GigaAM's files are (or OWNSCRIBE_MODELS, for development).
+    static func gigaamDirectory() throws -> URL {
+        if let dir = ProcessInfo.processInfo.environment["OWNSCRIBE_MODELS"] { return URL(fileURLWithPath: dir) }
+        return try gigaam.get().installDir
+    }
+
     static func isInstalled(_ id: ModelID) -> Bool {
         switch id {
         case .gigaam: (try? gigaam.get().isInstalled) ?? false
@@ -113,7 +126,7 @@ enum ModelStore {
             let installer = try gigaam.get()
             if !installer.isInstalled { try await installer.install(progress: progress) }
             progress(ModelStore.preparing, nil)
-            let dir = try modelDirectory()
+            let dir = try gigaamDirectory()
             engine = try await background { try Transcriber(modelDir: dir) }
         case .parakeet:
             engine = try await ParakeetEngine.load(progress: progress)

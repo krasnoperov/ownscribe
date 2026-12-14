@@ -87,7 +87,7 @@ enum Brand {
 }
 
 /// OWNSCRIBE_REDUCE_MOTION=1: behave as if Reduce Motion were on, to check that look without the system setting.
-private let forceReduceMotion = env["OWNSCRIBE_REDUCE_MOTION"] == "1"
+private let forceReduceMotion = ProcessInfo.processInfo.environment["OWNSCRIBE_REDUCE_MOTION"] == "1"
 
 /// Reduce Motion, for AppKit animations: read when animating, so a change in Settings applies at once.
 var reduceMotionNow: Bool { forceReduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -370,7 +370,7 @@ private final class EdgePanel: NSPanel {
 
 /// The camera notch of a screen: its width (0 if there is none) and the height of the strip it sits in.
 func notchSize(of screen: NSScreen) -> CGSize {
-    if let fake = env["OWNSCRIBE_FAKE_NOTCH"] {   // "200x32": try the notch layout on any display
+    if let fake = ProcessInfo.processInfo.environment["OWNSCRIBE_FAKE_NOTCH"] {   // "200x32": try the notch layout on any display
         let n = fake.split(separator: "x").compactMap { Double($0) }
         if n.count == 2 { return CGSize(width: n[0], height: n[1]) }
     }

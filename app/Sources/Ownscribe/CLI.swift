@@ -1,0 +1,109 @@
+import AppKit
+import CoreML
+
+/// The command-line modes, for development: installing a model, transcribing files, showing the pill.
+/// Each runs to the end and exits; with none asked for, the app starts as usual.
+enum CLI {
+    static func runIfRequested() throws {
+        let args = CommandLine.arguments
+        // CLI: Ownscribe --install-model [--source DIR]   (DIR = folder with the official files, skips the download)
+        if args.contains("--install-model") {
+            let source = args.firstIndex(of: "--source").map { URL(fileURLWithPath: args[$0 + 1]) }
+            let installer = try ModelStore.makeInstaller()
+            let t = Date()
+            var last = ""
+            let done = DispatchSemaphore(value: 0)
+            var failure: Error?
+            Task {
+                do {
+                    try await installer.install(sourceDir: source) { what, f in
+                        let line = f.map { "\(what) \(Int($0 * 100))%" } ?? what
+                        if line != last { last = line; print(line) }
+                    }
+                } catch { failure = error }
+                done.signal()
+            }
+            done.wait()
+            if let failure { print("error: \(failure.localizedDescription)"); exit(1) }
+            print(String(format: "installed to %@ in %.1fs", installer.installDir.path, Date().timeIntervalSince(t)))
+            exit(0)
+        }
+
+
+        // CLI: Ownscribe --transcribe a.wav b.wav ...   [--model gigaam|parakeet] [--units ane|gpu|cpu]
+        if let i = args.firstIndex(of: "--transcribe") {
+            var units = MLComputeUnits.cpuAndNeuralEngine
+            if let u = args.firstIndex(of: "--units"), u + 1 < args.count {
+                units = ["gpu": .cpuAndGPU, "cpu": .cpuOnly][args[u + 1]] ?? .cpuAndNeuralEngine
+            }
+            let files = args[(i + 1)...].prefix { !$0.hasPrefix("--") }
+            var t = Date()
+            let model = args.firstIndex(of: "--model").flatMap { ModelID(rawValue: args[$0 + 1]) } ?? .parakeet
+            let tr: SpeechEngine = model == .gigaam
+                ? try Transcriber(modelDir: try ModelStore.gigaamDirectory(), computeUnits: units)
+                : try runBlocking { try await ParakeetEngine.load { what, _ in print(what) } }
+            print(String(format: "load %.2fs", Date().timeIntervalSince(t)))
+            for f in files {
+                let audio = try loadAudioFile(URL(fileURLWithPath: f))
+                t = Date()
+                let text = try tr.transcribe(audio)
+                print(String(format: "%@ %.1fs audio -> %.0f ms\n  %@", (f as NSString).lastPathComponent,
+                             Double(audio.count) / 16000, Date().timeIntervalSince(t) * 1000, text))
+            }
+            exit(0)
+        }
+
+        // Demo: Ownscribe --demo-pill [recording|working|done|cancelled|message|finish] [--bottom] [--snapshot FILE.png]
+        // Shows the pill with a made-up voice, for screenshots and videos, and quits after 30 s.
+        if let i = args.firstIndex(of: "--demo-pill") {
+            let app = NSApplication.shared
+            app.setActivationPolicy(.accessory)
+            let pill = PillWindow()
+            let what = i + 1 < args.count ? args[i + 1] : "recording"
+            pill.demoPosition = args.contains("--bottom") ? .bottom : .top
+            var levels = [Float](repeating: 0, count: 64)
+            var phase = 0.0
+            func voice() -> [Float] {
+                phase += 1
+                let syllable = max(0, sin(phase * 0.55)) * (0.55 + 0.45 * sin(phase * 0.07))
+                levels.removeFirst()
+                levels.append(Float(min(1, syllable * Double.random(in: 0.7...1.0))))
+                return levels
+            }
+            switch what {
+            case "working": pill.show(.working)
+            case "done": pill.show(.done("Let's meet by the fountain at six."))
+            case "cancelled": pill.show(.cancelled)
+            case "message": pill.show(.message("The microphone didn’t start. Check it in the menu bar under Microphone."))
+            case "copied": pill.show(.copied("Let's meet by the fountain at six."))
+            case "hint": pill.show(.hint(Settings.shared.hint))
+            case "finish":   // recording, then the hand-over to the result, over and over
+                func cycle() {
+                    pill.show(.recording, levels: voice, started: Date())
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { pill.show(.working) }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { pill.show(.done("Let's meet by the fountain at six.")) }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 5) { pill.hide() }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 5.6) { cycle() }
+                }
+                cycle()
+            default: pill.show(.recording, levels: voice, started: Date().addingTimeInterval(-7))
+            }
+            if let o = args.firstIndex(of: "--snapshot"), o + 1 < args.count {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                    pill.snapshot(to: URL(fileURLWithPath: args[o + 1]))
+                    exit(0)
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 30) { exit(0) }
+            app.run()
+        }
+    }
+
+    private static func runBlocking<T>(_ work: @escaping () async throws -> T) throws -> T {
+        var result: Result<T, Error>!
+        let done = DispatchSemaphore(value: 0)
+        Task.detached { do { result = .success(try await work()) } catch { result = .failure(error) }; done.signal() }
+        done.wait()
+        return try result.get()
+    }
+}
