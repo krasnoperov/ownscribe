@@ -207,11 +207,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let engine = try await ModelStore.load(id) { what, f in
                     DispatchQueue.main.async {
                         guard Settings.shared.model == id else { return }
-                        self.loadingText = f.map { "\(what) · \(Int($0 * 100))%" } ?? what
+                        // A download reports every few kilobytes: act only when the visible percent changes.
+                        let text = f.map { "\(what) · \(Int($0 * 100))%" } ?? what
+                        guard text != self.loadingText else { return }
+                        self.loadingText = text
                         AppStatus.shared.loading = what
                         AppStatus.shared.fraction = f
-                        self.refreshIcon()
-                        self.rebuildMenu()
+                        self.refreshIcon()   // also refreshes the menu
                     }
                 }
                 guard Settings.shared.model == id, !Task.isCancelled else { return }
@@ -488,21 +490,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) { fill(menu) }
 
     private func header() -> NSMenuItem {
+        let (status, dot) = headerStatus()
+        // Loading reports changing steps and percentages: keep the row's height the same throughout.
+        return MenuRows.header(status: status, dot: dot, twoLines: phase == .loading && loadError == nil)
+    }
+
+    private func headerStatus() -> (String, NSColor) {
         let settings = Settings.shared
-        let (status, dot): (String, NSColor) = switch phase {
+        return switch phase {
         case .loading where loadError != nil: ("Error: \(loadError!)", .systemOrange)
         case .loading: (loadingText, .systemYellow)
         case .holding, .handsFree, .finishing: ("Recording", .controlAccentColor)
         case .processing: ("Transcribing", .controlAccentColor)
         case .idle, .maybeTap: (keys.isRunning ? "Ready · \(settings.trigger.symbol)" : "Needs Accessibility access", keys.isRunning ? .systemGreen : .systemOrange)
         }
-        return MenuRows.header(status: status, dot: dot)
     }
 
     /// While the menu is open only the status changes, in place: recording and transcribing go on behind it.
     private func refreshHeader(_ menu: NSMenu) {
-        guard let first = menu.items.first, first.view != nil else { return }
-        first.view = header().view
+        guard let first = menu.items.first, let view = first.view as? MenuRows.HeaderView else { return }
+        let (status, dot) = headerStatus()
+        view.update(status: status, dot: dot)
     }
     func menuWillOpen(_ menu: NSMenu) { menuOpen = true }
     func menuDidClose(_ menu: NSMenu) { menuOpen = false }

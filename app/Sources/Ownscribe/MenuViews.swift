@@ -27,45 +27,79 @@ enum MenuRows {
     }
 
     /// The app icon, its name and a status line with a coloured dot, like other menu bar apps do.
-    static func header(status: String, dot: NSColor) -> NSMenuItem {
-        let icon = NSImageView(image: NSApp.applicationIconImage)
-        icon.imageScaling = .scaleProportionallyUpOrDown
-        icon.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([icon.widthAnchor.constraint(equalToConstant: 38), icon.heightAnchor.constraint(equalToConstant: 38)])
+    /// `twoLines` reserves room for a wrapped status from the start, for one that keeps changing.
+    static func header(status: String, dot: NSColor, twoLines: Bool = false) -> NSMenuItem {
+        let view = HeaderView(twoLines: twoLines)
+        view.update(status: status, dot: dot)
+        return item(view, height: view.height)
+    }
 
-        let title = NSTextField(labelWithString: "Ownscribe")
-        title.font = .systemFont(ofSize: 14, weight: .semibold)
+    /// The header's contents. While the menu is open its status changes in place: replacing an item's
+    /// view makes the open menu lay itself out again, and the highlight jumps on every change.
+    final class HeaderView: NSView {
+        private let line = NSTextField(labelWithString: "")
+        private let light = NSView()
+        private let twoLines: Bool
+        private(set) var height: CGFloat = 0
 
-        let light = NSView()
-        light.wantsLayer = true
-        light.layer?.backgroundColor = dot.cgColor
-        light.layer?.cornerRadius = 4
-        light.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([light.widthAnchor.constraint(equalToConstant: 8), light.heightAnchor.constraint(equalToConstant: 8)])
-        let line = NSTextField(labelWithString: status)
-        line.font = .systemFont(ofSize: 12)
-        line.textColor = .secondaryLabelColor
-        // A long status (an error, say) takes a second line rather than being cut off.
-        line.maximumNumberOfLines = 2
-        line.cell?.wraps = true
-        line.cell?.truncatesLastVisibleLine = true
-        line.preferredMaxLayoutWidth = width - (leading - 4) - trailing - 38 - 9 - 8 - 5
-        line.toolTip = status
-        line.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let extra = max(0, line.fittingSize.height - 16)
-        let statusRow = NSStackView(views: [light, line])
-        statusRow.spacing = 5
-        statusRow.alignment = .centerY
+        init(twoLines: Bool) {
+            self.twoLines = twoLines
+            super.init(frame: .zero)
+            let icon = NSImageView(image: NSApp.applicationIconImage)
+            icon.imageScaling = .scaleProportionallyUpOrDown
+            icon.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([icon.widthAnchor.constraint(equalToConstant: 38), icon.heightAnchor.constraint(equalToConstant: 38)])
 
-        let text = NSStackView(views: [title, statusRow])
-        text.orientation = .vertical
-        text.alignment = .leading
-        text.spacing = 1
-        let row = NSStackView(views: [icon, text])
-        row.spacing = 9
-        row.alignment = .centerY
-        // The artwork, not the image's transparent margin, lines up with the titles and controls below.
-        return item(pinned(row, top: 6, bottom: 6, leading: leading - 4), height: 52 + extra)
+            let title = NSTextField(labelWithString: "Ownscribe")
+            title.font = .systemFont(ofSize: 14, weight: .semibold)
+
+            light.wantsLayer = true
+            light.layer?.cornerRadius = 4
+            light.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([light.widthAnchor.constraint(equalToConstant: 8), light.heightAnchor.constraint(equalToConstant: 8)])
+            line.font = .systemFont(ofSize: 12)
+            line.textColor = .secondaryLabelColor
+            // A long status (an error, say) takes a second line rather than being cut off.
+            line.maximumNumberOfLines = 2
+            line.cell?.wraps = true
+            line.cell?.truncatesLastVisibleLine = true
+            line.preferredMaxLayoutWidth = width - (leading - 4) - trailing - 38 - 9 - 8 - 5
+            line.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            let statusRow = NSStackView(views: [light, line])
+            statusRow.spacing = 5
+            statusRow.alignment = .centerY
+
+            let text = NSStackView(views: [title, statusRow])
+            text.orientation = .vertical
+            text.alignment = .leading
+            text.spacing = 1
+            let row = NSStackView(views: [icon, text])
+            row.spacing = 9
+            row.alignment = .centerY
+            // The artwork, not the image's transparent margin, lines up with the titles and controls below.
+            row.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(row)
+            NSLayoutConstraint.activate([
+                row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: leading - 4),
+                row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -trailing),
+                row.topAnchor.constraint(equalTo: topAnchor, constant: 6),
+                row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6),
+            ])
+        }
+        required init?(coder: NSCoder) { fatalError() }
+
+        /// Sets the status. In an open menu the height stays as it is, and a status too long for it
+        /// is cut off (the tooltip has all of it): a row that changes height there leaves the highlight behind.
+        func update(status: String, dot: NSColor) {
+            light.layer?.backgroundColor = dot.cgColor
+            guard line.stringValue != status || height == 0 else { return }
+            line.toolTip = status
+            if height == 0 {
+                line.stringValue = twoLines ? "X\nX" : status
+                height = 52 + max(0, line.fittingSize.height - 16)
+            }
+            line.stringValue = status
+        }
     }
 
     /// A label on the left and a switch on the right.
