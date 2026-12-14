@@ -20,6 +20,16 @@ final class Transcriber {
         let offset: Int
     }
 
+    enum Failure: LocalizedError {
+        case damaged(String), noOutput(String)
+        var errorDescription: String? {
+            switch self {
+            case .damaged(let f): "the model file is damaged: \(f)"
+            case .noOutput(let o): "the model gave no \(o) output"
+            }
+        }
+    }
+
     private let mel: MLModel
     private var encoders: [Int: MLModel] = [:]
     private let buckets: [Int]
@@ -27,6 +37,7 @@ final class Transcriber {
     private let vocab: [String]
     private let weights: [Float]
     private let w: [String: Int]  // tensor name -> offset in `weights`
+    private let tensorSize: [String: Int]
 
     init(modelDir: URL, computeUnits: MLComputeUnits = .cpuAndNeuralEngine) throws {
         let melConfig = MLModelConfiguration()
@@ -34,16 +45,37 @@ final class Transcriber {
         mel = try MLModel(contentsOf: modelDir.appendingPathComponent("Mel.mlmodelc"), configuration: melConfig)
 
         let metaData = try Data(contentsOf: modelDir.appendingPathComponent("decoder.json"))
-        var raw = try JSONSerialization.jsonObject(with: metaData) as! [String: Any]
-        let cfgObj = raw.removeValue(forKey: "_")!
-        cfg = try JSONDecoder().decode(Config.self, from: JSONSerialization.data(withJSONObject: cfgObj))
-        let infos = try JSONDecoder().decode([String: TensorInfo].self, from: JSONSerialization.data(withJSONObject: raw))
+        guard var raw = try? JSONSerialization.jsonObject(with: metaData) as? [String: Any],
+              let cfgObj = raw.removeValue(forKey: "_"),
+              let cfg = try? JSONDecoder().decode(Config.self, from: JSONSerialization.data(withJSONObject: cfgObj)),
+              let infos = try? JSONDecoder().decode([String: TensorInfo].self, from: JSONSerialization.data(withJSONObject: raw))
+        else { throw Failure.damaged("decoder.json") }
+        self.cfg = cfg
         w = infos.mapValues(\.offset)
         buckets = cfg.buckets.sorted()
 
         let blob = try Data(contentsOf: modelDir.appendingPathComponent("decoder.bin"))
         weights = blob.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
-        vocab = try JSONDecoder().decode([String].self, from: Data(contentsOf: modelDir.appendingPathComponent("vocab.json")))
+        guard let vocab = try? JSONDecoder().decode([String].self, from: Data(contentsOf: modelDir.appendingPathComponent("vocab.json")))
+        else { throw Failure.damaged("vocab.json") }
+        self.vocab = vocab
+
+        // decode() reads these tensors by raw offset: each must be there and inside decoder.bin
+        let H = cfg.hidden, V = vocab.count + 1
+        guard H > 0, H <= 1 << 16, cfg.blank >= 0, cfg.blank < V, cfg.max_symbols > 0, !buckets.isEmpty
+        else { throw Failure.damaged("decoder.json") }
+        let needed = ["b": 4 * H, "w_ih": 4 * H * H, "w_hh": 4 * H * H, "embed": V * H, "pred_b": 1, "pred_w": H, "out_b": V, "out_w": V]
+        var sizes: [String: Int] = [:]
+        for (name, least) in needed {
+            guard let t = infos[name], t.offset >= 0, t.shape.allSatisfy({ $0 > 0 }) else { throw Failure.damaged("decoder.json") }
+            let (size, overflow) = t.shape.reduce((1, false)) { acc, d in
+                let (p, o) = acc.0.multipliedReportingOverflow(by: d); return (p, acc.1 || o)
+            }
+            guard !overflow, size >= least, size <= weights.count - t.offset else { throw Failure.damaged("decoder.bin") }
+            sizes[name] = size
+        }
+        guard sizes["out_b"] == V else { throw Failure.damaged("decoder.json") }
+        tensorSize = sizes
 
         let encURL = modelDir.appendingPathComponent("Encoder.mlmodelc")
         for b in buckets {
@@ -71,7 +103,8 @@ final class Transcriber {
             audio.dataPointer.assumingMemoryBound(to: Float.self).update(from: src.baseAddress!, count: samples.count)
         }
         let melOut = try mel.prediction(from: MLDictionaryFeatureProvider(dictionary: ["audio": audio]))
-        let logmel = melOut.featureValue(for: "logmel")!.multiArrayValue!
+        guard let logmel = melOut.featureValue(for: "logmel")?.multiArrayValue, logmel.shape.count == 3, logmel.shape[1] == 64
+        else { throw Failure.noOutput("logmel") }
         let frames = logmel.shape[2].intValue
         guard let bucket = buckets.first(where: { $0 >= frames }) else { return "" }
 
@@ -87,11 +120,17 @@ final class Transcriber {
         }
         let length = try MLMultiArray(shape: [1], dataType: .int32)
         length[0] = NSNumber(value: frames)
-        let encOut = try encoders[bucket]!.prediction(
+        guard let encoder = encoders[bucket] else { return "" }
+        let encOut = try encoder.prediction(
             from: MLDictionaryFeatureProvider(dictionary: ["logmel": input, "length": length]))
-        let proj = encOut.featureValue(for: "proj")!.multiArrayValue!
-        let n = ((frames + 1) / 2 + 1) / 2
+        guard let proj = encOut.featureValue(for: "proj")?.multiArrayValue, proj.shape.count == 3
+        else { throw Failure.noOutput("proj") }
+        let n = min(((frames + 1) / 2 + 1) / 2, proj.shape[1].intValue)
         let dim = proj.shape[2].intValue
+        // the decoder's projections must match the encoder's width
+        let H = cfg.hidden, V = vocab.count + 1
+        guard tensorSize["pred_b"] == dim, tensorSize["pred_w"] == dim * H, tensorSize["out_w"] == V * dim
+        else { throw Failure.damaged("decoder.bin") }
         let ps = proj.strides.map(\.intValue)
         var enc = [Float](repeating: 0, count: n * dim)
         if proj.dataType == .float16 {
