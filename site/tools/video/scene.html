@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <!-- A screen, 1920×1080, kept close and still: hold ⌥ Space in Claude Code, speak, release, the text
-     is pasted. The terminal fills the width, so its text reads large with no zoom; the pill sits in its
-     bottom place, just under the prompt the text goes to.
+     is pasted. The terminal fills the screen, so its text reads large with no zoom; the pill sits in its
+     bottom place, just under the prompt the text goes to; the keys being held show at the top right.
      window.render(t) draws the frame at t seconds; window.LEVELS (one per 1/30 s) drives the wave. -->
 <style>
   :root { --coral: #ff6f59; }
@@ -16,10 +16,20 @@
     -webkit-font-smoothing: antialiased;
   }
   /* the terminal, running Claude Code (its real screen, captured with tmux: see make-video.sh) */
+  /* menu bar */
+  .menubar {
+    position: absolute; inset: 0 0 auto 0; height: 36px; z-index: 2;
+    background: rgba(255,255,255,.6); backdrop-filter: blur(20px);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 20px;
+    font-size: 15px; color: #1d1d1f;
+  }
+  .menubar .left, .menubar .right { display: flex; gap: 24px; align-items: center; }
+  .menubar .left b { font-weight: 700; }
+  .mark { width: 26px; height: 17px; }
   .window {
     --bg: #1e1e1e; --fg: #e8e8e8;
-    position: absolute; left: 50%; top: 170px; transform: translateX(-50%);
-    border-radius: 16px; overflow: hidden; background: var(--bg);
+    position: absolute; left: 16px; right: 16px; top: 46px; bottom: 14px;
+    border-radius: 12px; overflow: hidden; background: var(--bg);
     box-shadow: 0 30px 80px rgba(20,40,32,.4), 0 0 0 1px rgba(0,0,0,.35);
   }
   .titlebar { height: 50px; display: flex; align-items: center; gap: 10px; padding: 0 20px; background: #2b2b2b; border-bottom: 1px solid #111; }
@@ -31,7 +41,7 @@
   }
   /* the pill, in its bottom place: just under where the text goes */
   .pill {
-    position: absolute; left: 50%; top: 860px; transform: translate(-50%, -50%);
+    position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%); z-index: 3;
     height: 54px; border-radius: 27px; overflow: hidden; white-space: nowrap;
     background: rgba(246,246,246,.97); color: #3a3a3a;
     box-shadow: 0 14px 34px rgba(20,40,32,.22), 0 0 0 1px rgba(0,0,0,.08);
@@ -47,7 +57,7 @@
   .spinner { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid rgba(0,0,0,.12); border-top-color: rgba(0,0,0,.45); }
   .check { color: #8a8a8a; }
   /* the keys being held */
-  .keys { position: absolute; left: 60px; top: 860px; transform: translateY(-50%); display: flex; gap: 12px; }
+  .keys { position: absolute; right: 60px; top: 120px; display: flex; gap: 12px; z-index: 3; }
   .key {
     height: 60px; min-width: 60px; padding: 0 20px; border-radius: 12px; background: #fdfdfc; color: #1d1d1f;
     display: grid; place-items: center; font-size: 24px; font-weight: 500;
@@ -66,6 +76,13 @@
 </style>
 </head>
 <body>
+  <div class="menubar">
+    <div class="left"><b>Terminal</b><span>Shell</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span></div>
+    <div class="right">
+      <svg class="mark" viewBox="0 0 25 16"><g fill="#1d1d1f"><rect x="4" y="6.5" width="1.2" height="3" rx=".6"/><rect x="6.4" y="4.5" width="1.2" height="7" rx=".6"/><rect x="8.8" y="2" width="1.2" height="12" rx=".6"/><rect x="11.2" y="4" width="1.2" height="8" rx=".6"/><rect x="13.6" y="6" width="1.2" height="4" rx=".6"/><rect x="16" y="7" width="1.2" height="2" rx=".6"/><rect x="19.4" y="2.5" width="1" height="11"/><rect x="17.9" y="12.5" width="4" height="1"/><rect x="17.9" y="2.5" width="4" height="1"/></g></svg>
+      <span>Mon 14 Dec</span><span>14:58</span>
+    </div>
+  </div>
   <div class="window" id="window">
     <div class="titlebar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span class="title">ownscribe — claude</span></div>
     <pre id="term"></pre>
@@ -103,10 +120,18 @@ for (let i = 0; i < N; i++) $('bars').appendChild(document.createElement('i'));
 $('said').textContent = TEXT.length > 40 ? TEXT.slice(0, 38).trimEnd() + '…' : TEXT;
 const WIDTH = {rec: 0, work: 0, done: 0};
 
-let measured = false;
+let measured = false, gap = '';
+// The blank rows go in before the line above the prompt (the one with the effort level).
+const fill = html => { const i = html.lastIndexOf('\n', html.indexOf('◐')); return i < 0 ? html : html.slice(0, i) + gap + html.slice(i); };
 
 window.render = t => {
-  if (!measured) {   // each state's natural width, for the pill to grow and shrink between them
+  if (!measured) {
+    // A full-screen terminal: Claude's header at the top, its prompt near the bottom, the pill under it.
+    const win = $('window').getBoundingClientRect(), line = 33 * 1.17;
+    const rows = Math.floor((win.height - 50 - 36) / line);
+    gap = '\n'.repeat(Math.max(0, rows - 12 - 2));
+    $('pill').style.top = (win.bottom - 1.6 * line) + 'px';
+    // each state's natural width, for the pill to grow and shrink between them
     for (const k of Object.keys(WIDTH)) {
       const el = $(k); el.style.position = 'static'; el.style.display = 'inline-flex';
       WIDTH[k] = el.getBoundingClientRect().width; el.style.position = ''; el.style.display = '';
@@ -143,7 +168,7 @@ window.render = t => {
 
   // the terminal: Claude Code's prompt, empty, then with the pasted text
   const term = window.TERM || {empty: '', pasted: ''};
-  const html = t >= PASTE ? term.pasted : term.empty;
+  const html = fill(t >= PASTE ? term.pasted : term.empty);
   if ($('term').dataset.state !== html) { $('term').innerHTML = html; $('term').dataset.state = html; }
 };
 window.render(0);
