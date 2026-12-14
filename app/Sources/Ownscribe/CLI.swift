@@ -1,5 +1,6 @@
 import AppKit
 import CoreML
+import Synchronization
 
 /// The command-line modes, for development: installing a model, transcribing files, showing the pill.
 /// Each runs to the end and exits; with none asked for, the app starts as usual.
@@ -12,19 +13,16 @@ enum CLI {
             let source = args.firstIndex(of: "--source").map { URL(fileURLWithPath: args[$0 + 1]) }
             let installer = try GigaAMModel.makeInstaller()
             let t = Date()
-            var last = ""
-            let done = DispatchSemaphore(value: 0)
+            let last = Mutex("")
             var failure: Error?
-            Task {
-                do {
+            do {
+                try runBlocking {
                     try await installer.install(sourceDir: source) { what, f in
                         let line = f.map { "\(what) \(Int($0 * 100))%" } ?? what
-                        if line != last { last = line; print(line) }
+                        if last.withLock({ old in defer { old = line }; return old != line }) { print(line) }
                     }
-                } catch { failure = error }
-                done.signal()
-            }
-            done.wait()
+                }
+            } catch { failure = error }
             if let failure { print("error: \(failure.localizedDescription)"); exit(1) }
             print(String(format: "installed to %@ in %.1fs", installer.installDir.path, Date().timeIntervalSince(t)))
             exit(0)
@@ -100,11 +98,18 @@ enum CLI {
         }
     }
 
-    private static func runBlocking<T>(_ work: @escaping () async throws -> T) throws -> T {
-        var result: Result<T, Error>!
+    /// Runs async work to the end from the main thread, which it blocks: fine for a command, never in
+    /// the app. The work must not need the main actor, or it would wait on the thread waiting for it.
+    private static func runBlocking<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) throws -> T {
+        let result = Mutex<Result<T, Error>?>(nil)
         let done = DispatchSemaphore(value: 0)
-        Task.detached { do { result = .success(try await work()) } catch { result = .failure(error) }; done.signal() }
+        Task.detached {
+            let r: Result<T, Error>
+            do { r = .success(try await work()) } catch { r = .failure(error) }
+            result.withLock { $0 = r }
+            done.signal()
+        }
         done.wait()
-        return try result.get()
+        return try result.withLock { $0! }.get()
     }
 }
