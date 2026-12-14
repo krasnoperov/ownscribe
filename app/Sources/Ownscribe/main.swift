@@ -188,7 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Permissions.whenAccessibilityGranted { [weak self] in self?.accessibilityGranted() }
         }
         if !Onboarding.done {
-            pill.show(.hint("Ownscribe is in the menu bar. It’s getting the speech model ready…"), autoHide: 6)
+            pill.show(.hint("Getting ready…"), autoHide: 4)
         }
 
         Settings.shared.$model.removeDuplicates().sink { [weak self] _ in
