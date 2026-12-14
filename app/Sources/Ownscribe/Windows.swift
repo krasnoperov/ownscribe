@@ -302,8 +302,7 @@ struct HistoryView: View {
                         }
                         Spacer()
                         Button {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(e.text, forType: .string)
+                            Paster.copy(e.text)
                             copied = e.id
                         } label: {
                             Image(systemName: copied == e.id ? "checkmark" : "doc.on.doc")

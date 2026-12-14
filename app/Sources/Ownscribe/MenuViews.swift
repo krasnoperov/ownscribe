@@ -4,9 +4,9 @@ import AppKit
 extension Timer {
     /// A repeating timer that also runs while a menu is open (event-tracking mode), unlike scheduledTimer.
     @discardableResult
-    static func every(_ interval: TimeInterval, _ block: @escaping @MainActor @Sendable (Timer) -> Void) -> Timer {
+    static func every(_ interval: TimeInterval, _ block: @escaping @MainActor @Sendable () -> Void) -> Timer {
         // On the main run loop, so on the main actor.
-        let t = Timer(timeInterval: interval, repeats: true) { t in MainActor.assumeIsolated { block(t) } }
+        let t = Timer(timeInterval: interval, repeats: true) { _ in MainActor.assumeIsolated { block() } }
         RunLoop.main.add(t, forMode: .common)
         return t
     }

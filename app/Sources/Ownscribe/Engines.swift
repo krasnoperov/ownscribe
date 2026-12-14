@@ -135,13 +135,30 @@ enum ModelStore {
     static func load(_ id: ModelID, progress: @escaping Progress) async throws -> SpeechEngine {
         let engine = try await id.model.load(progress: progress)
         progress("Warming up", nil)
-        _ = try await background { try engine.transcribe([Float](repeating: 0, count: Transcriber.sampleRate)) }
+        // A second of silence takes milliseconds. One that never comes back means Core ML is stuck:
+        // better a failed load, with Retry, than "Loading" for good.
+        _ = try await background(limit: Timing.warmUpLimit) {
+            try engine.transcribe([Float](repeating: 0, count: Transcriber.sampleRate))
+        }
         return engine
     }
 
-    static func background<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+    struct NotResponding: LocalizedError {
+        var errorDescription: String? { "The speech model stopped responding. Quitting and reopening Ownscribe may help." }
+    }
+
+    /// Runs blocking work off the main thread. With a `limit`, gives up waiting after that long and
+    /// throws `NotResponding`; the work itself can't be stopped and is left to finish on its own.
+    static func background<T: Sendable>(limit: TimeInterval? = nil, _ work: @escaping @Sendable () throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { cont in
-            DispatchQueue.global(qos: .userInitiated).async { cont.resume(with: Result { try work() }) }
+            let answered = Mutex(false)
+            let answer: @Sendable (Result<T, Error>) -> Void = { result in
+                if answered.withLock({ done in defer { done = true }; return !done }) { cont.resume(with: result) }
+            }
+            DispatchQueue.global(qos: .userInitiated).async { answer(Result { try work() }) }
+            if let limit {
+                DispatchQueue.global().asyncAfter(deadline: .now() + limit) { answer(.failure(NotResponding())) }
+            }
         }
     }
 }

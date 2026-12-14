@@ -164,7 +164,7 @@ final class AppController: DictationDelegate {
     private func watchKeys() {
         keyWatch?.invalidate()
         shortcut.resetReleaseCheck()
-        keyWatch = Timer.every(Timing.keyCheck) { [weak self] _ in
+        keyWatch = Timer.every(Timing.keyCheck) { [weak self] in
             guard let self else { return }
             guard self.phase == .holding else {
                 if self.phase != .maybeTap { self.keyWatch?.invalidate() }

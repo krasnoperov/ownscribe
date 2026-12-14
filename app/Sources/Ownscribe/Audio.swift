@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreAudio
+import Synchronization
 
 /// Input devices, through Core Audio. A device is remembered by its UID, which survives reconnects.
 enum Microphones {
@@ -24,11 +25,7 @@ enum Microphones {
 
     /// The input macOS uses when no microphone is chosen here.
     static var systemDefault: Device? {
-        var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
-                                              mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-        var id = AudioDeviceID(0)
-        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
-        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &id) == noErr else { return nil }
+        guard let id = defaultInputID else { return nil }
         return all().first { $0.id == id }
     }
 
@@ -67,14 +64,15 @@ enum Microphones {
 }
 
 /// What a dictation needs from the microphone: 16 kHz mono samples, gathered from `start` until `stop`.
+@MainActor
 protocol AudioSource: AnyObject {
     /// Samples so far.
     var count: Int { get }
     /// Records from the microphone with this UID, or the system's default input if nil. On the main
     /// thread: `onLive` with the first sound, `onError` if the microphone can't start, `onLost` if it
     /// went away mid-recording and none could take its place.
-    func start(microphone uid: String?, onLive: @escaping () -> Void, onError: @escaping (Error) -> Void,
-               onLost: @escaping () -> Void)
+    func start(microphone uid: String?, onLive: @escaping @MainActor @Sendable () -> Void,
+               onError: @escaping @MainActor @Sendable (Error) -> Void, onLost: @escaping @MainActor @Sendable () -> Void)
     /// Everything recorded since `start`.
     func stop() -> [Float]
     func discard()
@@ -88,74 +86,155 @@ enum RecorderError: LocalizedError {
 }
 
 /// Microphone capture to 16 kHz mono Float32. The engine runs only while recording.
+///
+/// Three threads take part, each with its own piece: the main thread decides when to record
+/// (`Recorder`), the audio queue runs the engine (`AudioCapture`), and the audio tap fills the
+/// buffer (`CaptureBuffer`, behind a lock).
+@MainActor
 final class Recorder: AudioSource {
-    private let engine = AVAudioEngine()
-    private let lock = NSLock()
-    private var samples: [Float] = []
-    private var levels: [Float] = []
-    private let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(Transcriber.sampleRate), channels: 1, interleaved: false)!
-    /// Main thread only.
+    private let buffer: CaptureBuffer
+    private let capture: AudioCapture
     private(set) var isRecording = false
-    /// Main thread only: bumps on every start, so a late failure of an earlier start leaves a later one alone.
+    /// Bumps on every start, so a late failure of an earlier start leaves a later one alone.
     private var generation = 0
-    /// Device changes come in bursts (Bluetooth): only the latest one restarts the input. Behind `lock`.
-    private var restarts = 0
-
-    /// Engine work runs here, off the main thread: starting the input takes about half a second.
-    private let queue = DispatchQueue(label: "ownscribe.audio", qos: .userInteractive)
-
-    /// `queue`'s own view of the session, so a device change never reads the main thread's flag.
-    private var running = false
-    /// The microphone this session started with, kept for restarts; `queue` only.
-    private var runningUID: String?
-
-    /// Waiting for the first buffer; guarded by `lock`.
-    private var pendingLive: (() -> Void)?
-
-    /// This recording's `onLost`; main thread only.
-    private var lost: (() -> Void)?
 
     init() {
+        let buffer = CaptureBuffer()
+        self.buffer = buffer
+        capture = AudioCapture(buffer: buffer)
+    }
+
+    /// Starts capture in the background (see `AudioSource`).
+    func start(microphone uid: String?, onLive: @escaping @MainActor @Sendable () -> Void,
+               onError: @escaping @MainActor @Sendable (Error) -> Void, onLost: @escaping @MainActor @Sendable () -> Void) {
+        guard !isRecording else { return }
+        isRecording = true
+        generation += 1
+        let gen = generation
+        buffer.reset()
+        let failed: @MainActor @Sendable (Error) -> Void = { [weak self] error in
+            guard let self, self.generation == gen else { return }   // a later start owns the flag now
+            self.isRecording = false
+            onError(error)
+        }
+        capture.run { c in
+            do { try c.start(uid: uid, onLive: onLive, onLost: onLost) } catch {
+                DispatchQueue.main.async { failed(error) }
+            }
+        }
+    }
+
+    /// Stops capture and returns everything recorded since `start`. Doesn't wait: the audio is already
+    /// in the buffer, and the engine stops on its queue after any start or restart still in progress
+    /// (a Bluetooth microphone can take seconds), so the microphone is never left running.
+    func stop() -> [Float] {
+        guard isRecording else { return [] }
+        isRecording = false
+        let all = buffer.take()
+        capture.run { $0.stop() }
+        return all
+    }
+
+    /// Stops capture and throws the audio away.
+    func discard() { _ = stop() }
+
+    var count: Int { buffer.count }
+    func slice(_ range: Range<Int>) -> [Float] { buffer.slice(range) }
+    /// Recent loudness values (0…1), one per ~64 ms buffer.
+    func recentLevels(_ n: Int) -> [Float] { buffer.recentLevels(n) }
+}
+
+/// The recording so far, written by the audio tap and read by the main thread.
+final class CaptureBuffer: Sendable {
+    private struct State {
+        var samples: [Float] = []
+        var levels: [Float] = []
+        /// Waiting for the first buffer of a recording.
+        var pendingLive: (@MainActor @Sendable () -> Void)?
+    }
+    private let state = Mutex(State())
+
+    func reset() { state.withLock { $0.samples = []; $0.levels = [] } }   // not keepingCapacity: one long session would pin its peak
+    func take() -> [Float] { state.withLock { s in defer { s.samples = [] }; return s.samples } }
+    var count: Int { state.withLock { $0.samples.count } }
+    func slice(_ range: Range<Int>) -> [Float] { state.withLock { Array($0.samples[range]) } }
+    func recentLevels(_ n: Int) -> [Float] { state.withLock { Array($0.levels.suffix(n)) } }
+
+    func awaitLive(_ live: @escaping @MainActor @Sendable () -> Void) { state.withLock { $0.pendingLive = live } }
+
+    /// From the tap: adds a piece, and says it is live if this is the first.
+    func append(_ chunk: UnsafeBufferPointer<Float>, level: Float) {
+        let live = state.withLock { s in
+            s.samples.append(contentsOf: chunk)
+            s.levels.append(level)
+            defer { s.pendingLive = nil }
+            return s.pendingLive
+        }
+        if let live { DispatchQueue.main.async(execute: live) }
+    }
+}
+
+/// The audio engine and everything about the running session, on a queue of its own: starting the
+/// input takes about half a second, and a Bluetooth microphone can take seconds.
+actor AudioCapture {
+    private let engine = AVAudioEngine()
+    private let queue = DispatchSerialQueue(label: "ownscribe.audio", qos: .userInteractive)
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+    private let buffer: CaptureBuffer
+    /// Device changes come in bursts (Bluetooth): only the latest one restarts the input.
+    private let restarts = Mutex(0)
+
+    /// Recording, from which microphone (kept for restarts), and whom to tell if it is gone.
+    private var running = false
+    private var runningUID: String?
+    private var lost: (@MainActor @Sendable () -> Void)?
+
+    init(buffer: CaptureBuffer) {
+        self.buffer = buffer
         // Headsets come and go, and a Bluetooth mic switches profile when opened: the engine stops
         // on any such change. Pick the new input up and keep recording into the same buffer.
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
             guard let self else { return }
-            let mine = self.lock.withLock { self.restarts += 1; return self.restarts }
-            self.queue.async {
-                guard self.running, mine == self.lock.withLock({ self.restarts }) else { return }
-                do { try self.begin(uid: self.runningUID, onLive: nil) } catch {
-                    DispatchQueue.main.async { self.lost?() }
-                }
+            let mine = self.restarts.withLock { $0 += 1; return $0 }
+            self.run { c in
+                guard mine == c.restarts.withLock({ $0 }) else { return }
+                c.restart()
             }
         }
     }
 
-    /// Starts capture in the background (see `AudioSource`).
-    func start(microphone uid: String?, onLive: @escaping () -> Void, onError: @escaping (Error) -> Void,
-               onLost: @escaping () -> Void) {
-        guard !isRecording else { return }
-        isRecording = true
+    /// Runs `work` on the capture's queue after everything asked for before, in order (a `Task`
+    /// would not keep that order between a start and the stop that follows it).
+    nonisolated func run(_ work: @escaping @Sendable (isolated AudioCapture) -> Void) {
+        queue.async { self.assumeIsolated { work($0) } }
+    }
+
+    func start(uid: String?, onLive: @escaping @MainActor @Sendable () -> Void,
+               onLost: @escaping @MainActor @Sendable () -> Void) throws {
+        running = true
+        runningUID = uid
         lost = onLost
-        generation += 1
-        let gen = generation
-        lock.withLock { samples = []; levels.removeAll() }   // not keepingCapacity: one long session would pin its peak
-        queue.async { [self] in
-            running = true
-            runningUID = uid
-            do { try begin(uid: uid, onLive: onLive) } catch {
-                stopEngine()
-                DispatchQueue.main.async {
-                    guard self.generation == gen else { return }   // a later start owns the flag now
-                    self.isRecording = false
-                    self.lost = nil
-                    onError(error)
-                }
-            }
+        buffer.awaitLive(onLive)
+        do { try begin(uid: uid) } catch { stop(); throw error }
+    }
+
+    /// After a device change: the same microphone, or the default if it is gone; if none, says so.
+    private func restart() {
+        guard running else { return }
+        do { try begin(uid: runningUID) } catch {
+            if let lost { DispatchQueue.main.async(execute: lost) }
         }
     }
 
-    /// On `queue`: tap the current input and run the engine.
-    private func begin(uid: String?, onLive: (() -> Void)?) throws {
+    func stop() {
+        running = false
+        lost = nil
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+    }
+
+    /// Tap the current input and run the engine.
+    private func begin(uid: String?) throws {
         let input = engine.inputNode
         input.removeTap(onBus: 0)   // a tap left by a start that failed late: installing over it raises
         // The microphone chosen in the menu, else the system's default now. The engine lives as long as
@@ -174,74 +253,49 @@ final class Recorder: AudioSource {
         }
         let format = input.outputFormat(forBus: 0)
         // A device gone mid-switch reports 0 Hz: installing a tap with that format raises, which Swift can't catch.
-        guard format.sampleRate > 0, format.channelCount > 0 else { throw RecorderError.noInput }
-        // Captured by this tap alone: a restart builds a new one for the new tap, so nothing is shared.
-        let converter = AVAudioConverter(from: format, to: target)
-        if let onLive { lock.withLock { pendingLive = onLive } }
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
-            guard let self, let converter else { return }
-            self.append(buffer, converter)
-            // The first buffer, even if a restart replaced the tap before it came.
-            if let live = self.lock.withLock({ () -> (() -> Void)? in defer { self.pendingLive = nil }; return self.pendingLive }) {
-                DispatchQueue.main.async(execute: live)
-            }
+        guard format.sampleRate > 0, format.channelCount > 0,
+              let converter = Converter(from: format) else { throw RecorderError.noInput }
+        let buffer = self.buffer
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { pcm, _ in
+            converter.convert(pcm) { chunk, level in buffer.append(chunk, level: level) }
         }
         engine.prepare()
         try engine.start()
     }
+}
 
-    /// Stops capture and returns everything recorded since `start`. Doesn't wait: the audio is already
-    /// in the buffer, and the engine stops on `queue` after any start or restart still in progress
-    /// (a Bluetooth microphone can take seconds), so the microphone is never left running.
-    func stop() -> [Float] {
-        guard isRecording else { return [] }
-        isRecording = false
-        lost = nil
-        let all = lock.withLock { defer { samples = [] }; return samples }
-        queue.async { [self] in stopEngine() }
-        return all
+/// Turns the input's buffers into 16 kHz mono and measures their loudness. One per tap: a restart
+/// builds a new one, and only that tap's thread uses it.
+private final class Converter: Sendable {
+    private let converter: Mutex<AVAudioConverter>   // uncontended: it is here to say who owns it
+
+    init?(from format: AVAudioFormat) {
+        let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(Transcriber.sampleRate), channels: 1, interleaved: false)!
+        guard let c = AVAudioConverter(from: format, to: target) else { return nil }
+        converter = Mutex(c)
     }
 
-    /// Stops capture and throws the audio away.
-    func discard() { _ = stop() }
-
-    /// On `queue`.
-    private func stopEngine() {
-        running = false
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
-    }
-
-    var count: Int { lock.withLock { samples.count } }
-
-    func slice(_ range: Range<Int>) -> [Float] { lock.withLock { Array(samples[range]) } }
-
-    /// Recent loudness values (0…1), one per ~64 ms buffer.
-    func recentLevels(_ n: Int) -> [Float] {
-        lock.withLock { Array(levels.suffix(n)) }
-    }
-
-    private func append(_ buffer: AVAudioPCMBuffer, _ converter: AVAudioConverter) {
-        let ratio = target.sampleRate / buffer.format.sampleRate
-        let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 64
-        guard let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { return }
-        var fed = false
-        var error: NSError?
-        converter.convert(to: out, error: &error) { _, status in
-            if fed { status.pointee = .noDataNow; return nil }
-            fed = true
-            status.pointee = .haveData
-            return buffer
-        }
-        guard error == nil, let ch = out.floatChannelData else { return }
-        let chunk = UnsafeBufferPointer(start: ch[0], count: Int(out.frameLength))
-        var sum: Float = 0
-        for x in chunk { sum += x * x }
-        let rms = sqrt(sum / Float(max(chunk.count, 1)))
-        let level = min(1, max(0, (20 * log10(max(rms, 1e-6)) + 55) / 45))  // -55…-10 dBFS -> 0…1
-        lock.withLock {
-            samples.append(contentsOf: chunk)
-            levels.append(level)
+    func convert(_ buffer: AVAudioPCMBuffer, _ deliver: (UnsafeBufferPointer<Float>, Float) -> Void) {
+        converter.withLock { converter in
+            let target = converter.outputFormat
+            let ratio = target.sampleRate / buffer.format.sampleRate
+            let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 64
+            guard let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { return }
+            var fed = false
+            var error: NSError?
+            converter.convert(to: out, error: &error) { _, status in
+                if fed { status.pointee = .noDataNow; return nil }
+                fed = true
+                status.pointee = .haveData
+                return buffer
+            }
+            guard error == nil, let ch = out.floatChannelData else { return }
+            let chunk = UnsafeBufferPointer(start: ch[0], count: Int(out.frameLength))
+            var sum: Float = 0
+            for x in chunk { sum += x * x }
+            let rms = sqrt(sum / Float(max(chunk.count, 1)))
+            let level = min(1, max(0, (20 * log10(max(rms, 1e-6)) + 55) / 45))  // -55…-10 dBFS -> 0…1
+            deliver(chunk, level)
         }
     }
 }

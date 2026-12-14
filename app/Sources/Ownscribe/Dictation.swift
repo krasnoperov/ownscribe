@@ -10,6 +10,7 @@ enum Timing {
     static let maxSession = 20 * 60.0
     static let micStartLimit = 6.0      // Bluetooth headsets can take a few seconds to switch to their microphone
     static let silenceLimit = 4.0       // no sound at all for this long: the microphone has gone quiet
+    static let warmUpLimit = 120.0      // a fresh model's first second of silence: milliseconds, or a minute if Core ML is still compiling
     static let recognitionLimit = 20.0  // far longer than recognising a 25 s piece ever takes
     static let pasteLimit = 4.0         // a paste waits on the main thread, and the keyboard with it
     static let keyCheck = 0.25          // how often a held trigger is checked, once held for `keyCheckAfter`
@@ -110,7 +111,7 @@ final class Dictation {
             guard let self, self.stage == .recording || self.stage == .finishing else { return }
             self.delegate?.dictation(self, needsToEndBecause: .micLost)
         })
-        ticker = Timer.every(1) { [weak self] _ in self?.tick() }
+        ticker = Timer.every(1) { [weak self] in self?.tick() }
         after(Timing.micStartLimit) { d in
             // A microphone that never delivers sound must not leave a grey pill on screen.
             guard d.stage == .recording, !d.isLive else { return }

@@ -452,7 +452,7 @@ final class PillWindow {
                 if before != (Int(model.elapsed) >= 600), panel.isVisible { layout() }  // 10:00 is a digit wider
             }
             tick()   // fresh levels and time from the first frame, not the last session's
-            timer = Timer.every(1.0 / 30) { _ in tick() }
+            timer = Timer.every(1.0 / 30) { tick() }
             timer?.tolerance = 0.005
         }
         // Recording around the notch has ended: the island goes back into the notch while the capsule

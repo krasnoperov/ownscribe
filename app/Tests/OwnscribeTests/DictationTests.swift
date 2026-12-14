@@ -4,15 +4,16 @@ import Testing
 @testable import Ownscribe
 
 /// A microphone that hands over whatever the test puts in it.
+@MainActor
 private final class FakeMic: AudioSource {
     var samples: [Float] = []
     var live = true
     private(set) var discarded = false
-    private(set) var lose: (() -> Void)?
+    private(set) var lose: (@MainActor @Sendable () -> Void)?
 
     var count: Int { samples.count }
-    func start(microphone uid: String?, onLive: @escaping () -> Void, onError: @escaping (Error) -> Void,
-               onLost: @escaping () -> Void) {
+    func start(microphone uid: String?, onLive: @escaping @MainActor @Sendable () -> Void,
+               onError: @escaping @MainActor @Sendable (Error) -> Void, onLost: @escaping @MainActor @Sendable () -> Void) {
         lose = onLost
         if live { DispatchQueue.main.async(execute: onLive) }
     }
