@@ -22,7 +22,7 @@ private final class FakeMic: AudioSource {
 }
 
 /// Recognises a recording as the words it was told to, one call after another.
-private final class FakeEngine: SpeechEngine {
+private final class FakeEngine: @unchecked Sendable, SpeechEngine {
     var replies: [Result<String, Error>]
     private(set) var calls = 0
     init(_ replies: [Result<String, Error>]) { self.replies = replies }
@@ -35,6 +35,7 @@ private final class FakeEngine: SpeechEngine {
 private struct Broken: Error {}
 
 /// Writes down what the dictation tells its delegate.
+@MainActor
 private final class Listener: DictationDelegate {
     var events: [String] = []
     var outcome: Dictation.Outcome?

@@ -324,8 +324,10 @@ struct HistoryView: View {
 }
 
 /// Opens (or focuses) a regular window hosting a SwiftUI view.
+@MainActor
 final class WindowOpener {
     private var windows: [String: NSWindow] = [:]
+    private var closing: [String: NSObjectProtocol] = [:]   // each window's close observer, removed when it closes
 
     /// `fitsContent`: the window takes the view's size and follows it with an animation, top edge fixed.
     func open<V: View>(_ id: String, title: String, fitsContent: Bool = false, @ViewBuilder content: () -> V) {
@@ -339,9 +341,13 @@ final class WindowOpener {
             w.isReleasedWhenClosed = false
             w.layoutIfNeeded()   // take the content's size first, so it is centred at that size
             w.center()
-            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { [weak self] _ in
-                self?.windows[id] = nil
-                if self?.windows.isEmpty == true { NSApp.setActivationPolicy(.accessory) }
+            closing[id] = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if let token = self.closing.removeValue(forKey: id) { NotificationCenter.default.removeObserver(token) }
+                    self.windows[id] = nil
+                    if self.windows.isEmpty { NSApp.setActivationPolicy(.accessory) }
+                }
             }
             windows[id] = w
             w.makeKeyAndOrderFront(nil)

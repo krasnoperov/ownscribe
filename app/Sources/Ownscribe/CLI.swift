@@ -3,6 +3,7 @@ import CoreML
 
 /// The command-line modes, for development: installing a model, transcribing files, showing the pill.
 /// Each runs to the end and exits; with none asked for, the app starts as usual.
+@MainActor
 enum CLI {
     static func runIfRequested() throws {
         let args = CommandLine.arguments

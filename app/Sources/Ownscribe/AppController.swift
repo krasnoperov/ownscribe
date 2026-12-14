@@ -2,6 +2,7 @@ import AppKit
 import AVFoundation
 import Combine
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let controller = AppController()
 
@@ -19,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// Puts the parts together and decides what a key press means: the trigger keys (`ShortcutInput`,
 /// read by the `Trigger` rules) start, finish and cancel a `Dictation`; its outcome goes to
 /// `TextOutput` and is shown in the pill, the menu (`StatusMenu`) and with a sound. Main thread.
+@MainActor
 final class AppController: DictationDelegate {
     /// Where dictation is, for the trigger rules and the menu. A dictation exists from `holding` to `processing`.
     enum Phase { case idle, holding, maybeTap, handsFree, finishing, processing }
@@ -71,11 +73,12 @@ final class AppController: DictationDelegate {
         // The microphone could not be brought back (see Recorder), the Mac is going to sleep, the screen
         // locks: end the recording with what there is rather than leave it running unattended.
         recorder.onLost = { [weak self] in self?.finish() }
+        // (Observers on the main queue: on the main actor.)
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.finish()
+            MainActor.assumeIsolated { self?.finish() }
         }
         DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
-            self?.finish()
+            MainActor.assumeIsolated { self?.finish() }
         }
 
         if !Onboarding.done { pill.show(.hint("Getting ready…"), autoHide: 4) }

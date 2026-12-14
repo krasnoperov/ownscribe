@@ -289,6 +289,7 @@ enum Permissions {
 /// shortcut works and ⌘V can be caught. Without it, ⌥ Space as a system hot key, plus Esc and Return
 /// while they mean something. Switches as Accessibility is turned on and off, and is the one that
 /// says so (`AppStatus.autoPaste`).
+@MainActor
 final class ShortcutInput {
     /// A key event; return true to swallow it.
     var onEvent: (Trigger.Event) -> Bool = { _ in false }

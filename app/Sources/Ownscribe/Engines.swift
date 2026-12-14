@@ -2,12 +2,13 @@ import CoreML
 import FluidAudio
 import Foundation
 
-/// Anything that turns 16 kHz mono samples into text. Called on one serial background queue.
-protocol SpeechEngine: AnyObject {
+/// Anything that turns 16 kHz mono samples into text. Called on one serial background queue (a
+/// `Recognizer`'s), never two calls at once: that is what makes passing one between threads safe.
+protocol SpeechEngine: AnyObject, Sendable {
     func transcribe(_ samples: [Float]) throws -> String
 }
 
-extension Transcriber: SpeechEngine {}
+extension Transcriber: @unchecked Sendable, SpeechEngine {}
 
 /// The speech models the app can use, by the name Settings keeps. Everything else about a model
 /// is in its `SpeechModel`: adding one is a case here, a line in `model`, and its own type.
@@ -144,7 +145,7 @@ enum ModelStore {
 }
 
 /// Parakeet Ultra through FluidAudio (Core ML; encoder on the Neural Engine).
-final class ParakeetEngine: SpeechEngine {
+final class ParakeetEngine: @unchecked Sendable, SpeechEngine {
     static let version = AsrModelVersion.ultra
     static let directory = AsrModels.defaultCacheDirectory(for: version)
     static var isInstalled: Bool { AsrModels.modelsExist(at: directory, version: version) }

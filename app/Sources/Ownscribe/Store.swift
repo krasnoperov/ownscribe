@@ -13,6 +13,7 @@ enum DictationMode: String, CaseIterable, Identifiable {
 
 enum PillPosition: String { case top, bottom, moved }
 
+@MainActor
 final class Settings: ObservableObject {
     static let shared = Settings()
     private let d = UserDefaults.standard
@@ -86,6 +87,7 @@ extension String {
 }
 
 /// What the model is doing, for the menu and Settings (the pill stays quiet while loading).
+@MainActor
 final class AppStatus: ObservableObject {
     static let shared = AppStatus()
     /// nil once the model is ready.
@@ -120,6 +122,7 @@ struct Entry: Codable, Identifiable, Hashable {
 }
 
 /// Transcription history, kept locally in ~/Library/Application Support/Ownscribe/history.json.
+@MainActor
 final class History: ObservableObject {
     static let shared = History()
     @Published private(set) var entries: [Entry] = []

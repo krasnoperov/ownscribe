@@ -2,6 +2,7 @@ import AppKit
 
 /// The menu bar item and its menu. Shows what it is given (`look`), and passes the user's choices on:
 /// settings changed here go straight to `Settings`, everything else to the callbacks. Main thread.
+@MainActor
 final class StatusMenu: NSObject, NSMenuDelegate {
     enum Look: Equatable {
         case loading(String, Double?)

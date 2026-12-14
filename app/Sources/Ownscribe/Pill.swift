@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 /// What the floating pill shows.
+@MainActor
 final class PillModel: ObservableObject {
     enum Mode: Equatable { case hidden, starting, recording, handsFree, working, done(String), copied(String), cancelled, message(String), hint(String), progress(String, Double?) }
     @Published var mode: Mode = .hidden
@@ -381,6 +382,7 @@ func notchSize(of screen: NSScreen) -> CGSize {
 }
 
 /// Borderless, non-activating panel at the top or bottom centre of the active screen.
+@MainActor
 final class PillWindow {
     let model = PillModel()
     /// Set by --demo-pill: the position to use, ignoring (and not touching) the user's settings.
@@ -406,8 +408,10 @@ final class PillWindow {
         model.onDrag = { [weak self] ended in self?.dragged(ended: ended) }
         // A display plugged in or out, or its resolution changed: a long hands-free pill follows.
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-            guard let self, self.panel.isVisible else { return }
-            self.layout()
+            MainActor.assumeIsolated {
+                guard let self, self.panel.isVisible else { return }
+                self.layout()
+            }
         }
     }
 

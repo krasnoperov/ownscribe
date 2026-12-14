@@ -3,6 +3,7 @@ import Foundation
 /// The speech model chosen in Settings: installs it if needed, loads and warms it up, and does it
 /// again when the choice changes or a recognition gets stuck. Reports progress to `AppStatus`
 /// (Settings, the pill) and through `onChange` (the menu). Main thread.
+@MainActor
 final class ModelLoader {
     enum State: Equatable {
         case loading(String)   // what it is doing, with the percent when there is one

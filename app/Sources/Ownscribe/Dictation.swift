@@ -23,6 +23,7 @@ final class Recognizer {
     init(engine: SpeechEngine) { self.engine = engine }
 }
 
+@MainActor
 protocol DictationDelegate: AnyObject {
     /// The first sound arrived.
     func dictationIsLive(_ dictation: Dictation)
@@ -37,6 +38,7 @@ protocol DictationDelegate: AnyObject {
 /// One dictation, from the press to its text: records, recognises long sessions piece by piece as
 /// they go, and recognises the rest at the end. All its state and timers are its own, so giving it
 /// up is dropping it: nothing it started can act on the next one. Main thread, except where noted.
+@MainActor
 final class Dictation {
     enum Outcome {
         case text(String, audio: [Float], seconds: Double)
@@ -66,8 +68,8 @@ final class Dictation {
 
     // Written on the recognizer's queue.
     private let lock = NSLock()
-    private var pieces: [String] = []
-    private var result: Result<String, Error>?
+    nonisolated(unsafe) private var pieces: [String] = []                 // behind `lock`
+    nonisolated(unsafe) private var result: Result<String, Error>?        // behind `lock`
     private let recognised = DispatchGroup()
 
     init(recorder: AudioSource, recognizer: Recognizer) {

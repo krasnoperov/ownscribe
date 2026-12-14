@@ -260,6 +260,7 @@ struct KeyTapTests {
     }
 }
 
+@MainActor
 @Suite("Hints")
 struct HintTests {
     @Test func everyKeyAndModeHasAHint() {

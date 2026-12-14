@@ -57,6 +57,7 @@ enum Paster {
 /// promise of text instead of text. The app the user pastes into asks for it, and that request is
 /// the signal: the recording ends there and then and its text is handed over. The previous
 /// clipboard comes back afterwards, or when the dictation is cancelled.
+@MainActor
 final class ClipboardPromise: NSObject, NSPasteboardItemDataProvider {
     private var onPaste: (() -> String?)?
     private var saved: [NSPasteboardItem] = []
@@ -80,7 +81,13 @@ final class ClipboardPromise: NSObject, NSPasteboardItemDataProvider {
         self.onPaste = onPaste
     }
 
-    func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {
+    /// AppKit asks from the main run loop; should it ever ask from elsewhere, the answer is still made there.
+    nonisolated func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {
+        let answer = { MainActor.assumeIsolated { self.provide(item, type) } }
+        if Thread.isMainThread { answer() } else { DispatchQueue.main.sync(execute: answer) }
+    }
+
+    private func provide(_ item: NSPasteboardItem, _ type: NSPasteboard.PasteboardType) {
         // Only a paste ends the dictation. Something else reading the clipboard (a clipboard tool, another
         // device's Universal Clipboard) gets nothing, and the promise stays for the real ⌘V.
         guard let onPaste, NSEvent.modifierFlags.contains(.command) else { return }
@@ -105,6 +112,7 @@ final class ClipboardPromise: NSObject, NSPasteboardItemDataProvider {
 
 /// Where a dictation's text goes: pasted at the cursor (with Accessibility), handed to the user's own
 /// ⌘V through the clipboard promise, or left on the clipboard for it.
+@MainActor
 final class TextOutput {
     enum Way { case pasted, copied }
     private let promise = ClipboardPromise()
