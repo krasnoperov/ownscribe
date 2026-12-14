@@ -74,8 +74,6 @@ if let i = args.firstIndex(of: "--transcribe") {
     exit(0)
 }
 
-let accessibilityNote = "Ownscribe needs Accessibility access\nSystem Settings → Privacy & Security"
-
 // Demo: Ownscribe --demo-pill [recording|working|done|cancelled|message|finish] [--bottom] [--snapshot FILE.png]
 // Shows the pill with a made-up voice, for screenshots and videos, and quits after 30 s.
 if let i = args.firstIndex(of: "--demo-pill") {
@@ -97,7 +95,9 @@ if let i = args.firstIndex(of: "--demo-pill") {
     case "working": pill.show(.working)
     case "done": pill.show(.done("Let's meet by the fountain at six."))
     case "cancelled": pill.show(.cancelled)
-    case "message": pill.show(.message(accessibilityNote))
+    case "message": pill.show(.message("The microphone didn’t start. Check it in the menu bar under Microphone."))
+    case "copied": pill.show(.copied("Let's meet by the fountain at six."))
+    case "hint": pill.show(.hint(Settings.shared.hint))
     case "finish":   // recording, then the hand-over to the result, over and over
         func cycle() {
             pill.show(.recording, levels: voice, started: Date())
@@ -133,6 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var status: NSStatusItem!
     private let recorder = Recorder()
     private let keys = KeyTap()
+    private let hotKey = HotKey()        // ⌥ Space until Accessibility is on
     private let pill = PillWindow()
     private let windows = WindowOpener()
     private let asr = DispatchQueue(label: "ownscribe.asr", qos: .userInitiated)
@@ -140,7 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var loadTask: Task<Void, Never>?
     private var bag = Set<AnyCancellable>()
 
-    private var phase = Phase.loading { didSet { refreshIcon() } }
+    private var phase = Phase.loading { didSet { refreshIcon(); syncHotKeys() } }
     private var pressedAt = Date()
     private var startedAt = Date()
     private var trigger = Trigger()
@@ -158,6 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var waitedForModel = false    // the shortcut was pressed before the model was ready
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        NSApp.mainMenu = Self.mainMenu()
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         refreshIcon()
         rebuildMenu()
@@ -167,6 +169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         keys.trigger = Settings.shared.trigger
         keys.handler = { [weak self] e in self?.handle(e) ?? false }
+        hotKey.handler = keys.handler
         Settings.shared.$trigger.sink { [weak self] in self?.keys.trigger = $0; self?.rebuildMenu() }.store(in: &bag)
         Settings.shared.$mode.sink { [weak self] _ in DispatchQueue.main.async { self?.rebuildMenu() } }.store(in: &bag)
         History.shared.$entries.sink { [weak self] _ in DispatchQueue.main.async { self?.rebuildMenu() } }.store(in: &bag)
@@ -178,8 +181,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             self?.finish()
         }
-        if !Paster.isTrusted(prompt: true) || !keys.start() {
-            waitForAccessibility()
+        // Dictation works from the first launch: ⌥ Space needs no permission, and without Accessibility
+        // the text waits on the clipboard. Accessibility is asked for once it is worth something.
+        if !(Paster.isTrusted(prompt: false) && keys.start()) {
+            hotKey.start()
+            Permissions.whenAccessibilityGranted { [weak self] in self?.accessibilityGranted() }
+        }
+        if !Onboarding.done {
+            pill.show(.hint("Ownscribe is in the menu bar. It’s getting the speech model ready…"), autoHide: 6)
         }
 
         Settings.shared.$model.removeDuplicates().sink { [weak self] _ in
@@ -221,8 +230,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.phase = .idle
                 AppStatus.shared.loading = nil
                 AppStatus.shared.fraction = nil
-                // Say "ready" only to someone who waited for it.
-                if self.waitedForModel || Date().timeIntervalSince(began) > 5 {
+                if !Onboarding.done {
+                    self.pill.show(.hint("Ready. \(Settings.shared.hint)."), autoHide: 8)
+                } else if self.waitedForModel || Date().timeIntervalSince(began) > 5 {
+                    // Say "ready" only to someone who waited for it.
                     self.pill.show(.done("\(id.title) is ready: \(Settings.shared.hint.lowercasedFirst)"), autoHide: 2.5)
                 }
             } catch {
@@ -241,29 +252,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return false
     }
 
-    /// The event tap needs Accessibility; poll until the user grants it.
-    private func waitForAccessibility() {
-        pill.show(.message(accessibilityNote), autoHide: 8)
-        Timer.every(1) { [weak self] t in
-            guard let self, Paster.isTrusted(prompt: false) else { return }
-            if self.keys.start() {
-                t.invalidate()
-                self.rebuildMenu()
-                if case .message = self.pill.model.mode { self.pill.hide() }  // granted: take the "Allow…" note down at once
-            }
+    /// Accessibility was turned on: the event tap takes over from the hot key, and pastes from now on.
+    private func accessibilityGranted() {
+        AppStatus.shared.autoPaste = true
+        if phase == .idle || phase == .loading {
+            hotKey.stop()
+            keys.start()
+        } else {
+            // Not under a recording that the hot key started: its release must still arrive.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.accessibilityGranted() }
+            return
         }
+        rebuildMenu()
+        pill.show(.hint("Auto-paste is on."), autoHide: 2)
+    }
+
+    /// The hot key sees only its own keys: Esc while dictating, Return while hands-free.
+    private func syncHotKeys() {
+        let recording = phase == .holding || phase == .handsFree || phase == .maybeTap
+        hotKey.listen(escape: recording, enter: phase == .handsFree)
     }
 
     // MARK: - Trigger key state machine
 
     /// Returns true when the key press should be swallowed.
     private func handle(_ e: KeyTap.Event) -> Bool {
-        trigger.chord = Settings.shared.trigger.isChord
+        trigger.chord = Settings.shared.activeTrigger.isChord
         trigger.mode = Settings.shared.mode
         trigger.tapLength = Settings.shared.tapLength
         let event: Trigger.Event = switch e {
         case .down: .down
-        case .up: .up(held: keys.heldFor)
+        case .up: .up(held: keys.isRunning ? keys.heldFor : hotKey.heldFor)
         case .key(let code): .key(code)
         }
         let (action, swallow) = trigger.handle(event, in: triggerPhase)
@@ -316,7 +335,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let s = session
         // ⌥ Space is never accidental: show the pill at once, while the microphone wakes up.
         // A bare modifier waits for the tap length, so ordinary ⌥ presses don't flash it.
-        if Settings.shared.trigger.isChord { pill.show(.starting) }
+        if Settings.shared.activeTrigger.isChord { pill.show(.starting) }
         // A microphone that never delivers sound must not leave a grey pill on screen.
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
             guard let self, self.session == s, !self.micLive, self.phase != .idle else { return }
@@ -328,7 +347,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self, self.session == s, self.recorder.isRecording else { return }
             self.micLive = true
             self.startedAt = Date()
-            let wait = Settings.shared.trigger.isChord ? 0
+            let wait = Settings.shared.activeTrigger.isChord ? 0
                 : max(0, Settings.shared.tapLength - Date().timeIntervalSince(self.pressedAt))
             DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
                 guard let self, self.session == s, self.phase == .holding || self.phase == .handsFree else { return }
@@ -355,9 +374,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         guard Date().timeIntervalSince(pressedAt) > 0.5 else { return }
+        let trigger = Settings.shared.activeTrigger
+        // The hot key's release comes with Space only: letting go of ⌥ first is seen here.
+        if !keys.isRunning {
+            if !NSEvent.modifierFlags.contains(.option) { hotKey.reset(); finish() }
+            return
+        }
         // The hardware's state: the session state never sees the Space press we swallow.
         let flags = CGEventSource.flagsState(.hidSystemState)
-        let trigger = Settings.shared.trigger
         let held = trigger.isChord
             ? flags.contains(.maskAlternate) && CGEventSource.keyState(.hidSystemState, key: CGKeyCode(kVK_Space))
             : flags.contains(trigger.flag)
@@ -433,10 +457,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     case .success(let t):
                         let text = (self.partials + [t]).filter { !$0.isEmpty }.joined(separator: " ")
                         if text.isEmpty { self.pill.show(.cancelled, autoHide: 0.8); return }
-                        Paster.paste(text)
                         History.shared.add(text, seconds: seconds)
                         RecordingArchive.save(all, text: text)
-                        self.pill.show(.done(text), autoHide: 1.4)
+                        Onboarding.dictated()
+                        if Paster.isTrusted(prompt: false) {
+                            Paster.paste(text)
+                            self.pill.show(.done(text), autoHide: 1.4)
+                        } else {
+                            Paster.copy(text)
+                            if Onboarding.showPasteHint() {
+                                self.pill.show(.hint("Copied. Press ⌘V to paste it. To paste by itself, choose Paste Automatically… in the menu bar."), autoHide: 7)
+                            } else {
+                                self.pill.show(.copied(text), autoHide: 2.5)
+                            }
+                        }
                     case .failure(let error):
                         self.pill.show(.message("Recognition failed: \(error.localizedDescription)"), autoHide: 4)
                     }
@@ -449,7 +483,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         session += 1
         chunkTimer?.invalidate()
         keyWatch?.invalidate()
-        _ = recorder.stop()
+        recorder.discard()
         phase = .idle
         if silent { pill.hide() } else { play("Funk"); pill.show(.cancelled, autoHide: 0.8) }
     }
@@ -472,6 +506,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         status.button?.image = image
         status.button?.contentTintColor = nil
+        let spoken: String = switch phase {
+            case .loading where loadError != nil: "Ownscribe: the model failed to load"
+            case .loading: "Ownscribe: loading"
+            case .holding, .handsFree, .finishing: "Ownscribe: recording"
+            case .processing: "Ownscribe: transcribing"
+            case .idle, .maybeTap: "Ownscribe"
+        }
+        status.button?.setAccessibilityLabel(spoken)
         rebuildMenu()
     }
 
@@ -483,8 +525,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.delegate = self
             status.menu = menu
         }
-        // Never rebuild under the pointer: a switch or segment in the open menu would vanish mid-click.
-        if !menuOpen { fill(status.menu!) } else { refreshHeader(status.menu!) }
+        // A closed menu is filled when it opens (menuNeedsUpdate): filling it on every key press would
+        // walk Core Audio's devices inside the keyboard tap. An open one changes its status in place:
+        // a switch or segment rebuilt under the pointer would vanish mid-click.
+        if menuOpen { refreshHeader(status.menu!) }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) { fill(menu) }
@@ -502,7 +546,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .loading: (loadingText, .systemYellow)
         case .holding, .handsFree, .finishing: ("Recording", .controlAccentColor)
         case .processing: ("Transcribing", .controlAccentColor)
-        case .idle, .maybeTap: (keys.isRunning ? "Ready · \(settings.trigger.symbol)" : "Needs Accessibility access", keys.isRunning ? .systemGreen : .systemOrange)
+        case .idle, .maybeTap: ("Ready · \(settings.activeTrigger.symbol)", .systemGreen)
         }
     }
 
@@ -520,11 +564,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let settings = Settings.shared
         menu.addItem(header())
         if loadError != nil { menu.addItem(item("Try Again", #selector(retryLoad))) }
-        if !keys.isRunning {
-            let ax = item("Allow Accessibility…", #selector(openSettings))
-            ax.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
-            menu.addItem(ax)
-        }
 
         // Microphone, inline: the system's default, or one chosen for Ownscribe only.
         menu.addItem(.separator())
@@ -559,6 +598,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let copy = item("Copy Last Transcript", #selector(copyLast), "c")
         copy.isEnabled = History.shared.entries.first != nil
         menu.addItem(copy)
+        if !AppStatus.shared.autoPaste {
+            // Not an error: dictation works, the text waits for ⌘V. This makes it paste by itself.
+            menu.addItem(item("Paste Automatically…", #selector(allowPaste)))
+        }
         menu.addItem(item("History…", #selector(openHistory), "y"))
         menu.addItem(item("Settings…", #selector(openSettings), ","))
         menu.addItem(.separator())
@@ -588,6 +631,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func retryLoad() { reloadModel() }
+
+    /// Settings and History come forward as a regular app: without a main menu ⌘C, ⌘V, ⌘A and ⌘W
+    /// would do nothing in their fields.
+    private static func mainMenu() -> NSMenu {
+        let main = NSMenu()
+        func add(_ title: String, _ items: [NSMenuItem]) {
+            let menu = NSMenu(title: title)
+            items.forEach(menu.addItem)
+            let holder = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            holder.submenu = menu
+            main.addItem(holder)
+        }
+        func it(_ title: String, _ action: String, _ key: String, _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+            let i = NSMenuItem(title: title, action: Selector(action), keyEquivalent: key)
+            i.keyEquivalentModifierMask = mods
+            return i
+        }
+        add("Ownscribe", [it("Hide Ownscribe", "hide:", "h"), .separator(), it("Quit Ownscribe", "terminate:", "q")])
+        add("Edit", [it("Undo", "undo:", "z"), it("Redo", "redo:", "z", [.command, .shift]), .separator(),
+                     it("Cut", "cut:", "x"), it("Copy", "copy:", "c"), it("Paste", "paste:", "v"), it("Select All", "selectAll:", "a")])
+        add("Window", [it("Minimize", "performMiniaturize:", "m"), it("Close", "performClose:", "w")])
+        return main
+    }
+
+    @objc private func allowPaste() { Permissions.requestAccessibility() }
 
     @objc private func openSettings() {
         windows.open("settings", title: "Ownscribe Settings", fitsContent: true) { SettingsView() }

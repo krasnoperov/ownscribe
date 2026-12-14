@@ -3,7 +3,7 @@ import SwiftUI
 
 /// What the floating pill shows.
 final class PillModel: ObservableObject {
-    enum Mode: Equatable { case hidden, starting, recording, handsFree, working, done(String), cancelled, message(String), progress(String, Double?) }
+    enum Mode: Equatable { case hidden, starting, recording, handsFree, working, done(String), copied(String), cancelled, message(String), hint(String), progress(String, Double?) }
     @Published var mode: Mode = .hidden
     @Published var levels: [Float] = []
     @Published var elapsed: TimeInterval = 0
@@ -126,9 +126,9 @@ struct RecordingTrail: View {
         HStack(spacing: button < 20 ? 6 : 10) {
             Text(timeString(live ? model.elapsed : 0)).monospacedDigit()
                 .foregroundStyle(live ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
-            Button(action: model.onCancel) { Image(systemName: "xmark") }
+            Button(action: model.onCancel) { Image(systemName: "xmark") }.accessibilityLabel("Cancel")
                 .buttonStyle(PillButton(size: button)).help("Cancel (Esc)")
-            Button(action: model.onStop) { Image(systemName: "stop.fill") }
+            Button(action: model.onStop) { Image(systemName: "stop.fill") }.accessibilityLabel("Stop and paste")
                 .buttonStyle(PillButton(size: button)).help("Paste the text (Return)")
         }
     }
@@ -152,6 +152,14 @@ struct PillStatus: View {
             case .done(let text):
                 Image(systemName: "checkmark").foregroundStyle(.secondary)
                 Text(text).lineLimit(1).truncationMode(.tail).frame(maxWidth: 320, alignment: .leading)
+            case .copied(let text):
+                // No Accessibility, so no paste: the text waits on the clipboard.
+                Image(systemName: "doc.on.clipboard").foregroundStyle(.secondary)
+                Text(text).lineLimit(1).truncationMode(.tail).frame(maxWidth: 220, alignment: .leading)
+                Text("⌘V to paste").foregroundStyle(.secondary).fixedSize()
+            case .hint(let text):
+                Image(systemName: "keyboard").foregroundStyle(.secondary)
+                WrapToWidth(maxWidth: messageWidth) { Text(text).lineLimit(3) }.padding(.vertical, 5)
             case .cancelled:
                 Image(systemName: "xmark").foregroundStyle(.secondary)
                 Text("Cancelled").foregroundStyle(.secondary)
@@ -378,6 +386,11 @@ final class PillWindow {
         host.sizingOptions = [.intrinsicContentSize]
         panel.contentView = host
         model.onDrag = { [weak self] ended in self?.dragged(ended: ended) }
+        // A display plugged in or out, or its resolution changed: a long hands-free pill follows.
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.panel.isVisible else { return }
+            self.layout()
+        }
     }
 
     /// Follow the pointer; on release remember the spot (as fractions of the screen) and restyle there.
@@ -388,7 +401,8 @@ final class PillWindow {
         panel.setFrameOrigin(NSPoint(x: start.origin.x + mouse.x - start.mouse.x, y: start.origin.y + mouse.y - start.mouse.y))
         guard ended else { return }
         drag = nil
-        let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? panel.screen ?? NSScreen.main!
+        let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? panel.screen ?? NSScreen.main ?? NSScreen.screens.first
+        guard let screen else { return }
         let f = screen.frame
         Settings.shared.pillPlace = CGPoint(x: (panel.frame.midX - f.minX) / f.width, y: (panel.frame.midY - f.minY) / f.height)
         Settings.shared.pillPosition = .moved
@@ -399,16 +413,24 @@ final class PillWindow {
         hideWork?.cancel()
         timer?.invalidate()
         if let levels {
+            // Publish only what changed: levels come with each ~64 ms audio buffer, the time once a second,
+            // and every publish has SwiftUI look the whole pill over again.
+            var first = true
             let tick = { [weak self] in
-                guard let self else { return }
-                model.levels = levels()
+                guard let self, first || panel.isVisible else { return }   // the pill is turned off in Settings
+                defer { first = false }
+                let fresh = levels()
+                if first || fresh != model.levels { model.levels = fresh }
                 guard let started else { return }
+                let now = Date().timeIntervalSince(started)
+                guard first || Int(now) != Int(model.elapsed) else { return }
                 let before = Int(model.elapsed) >= 600
-                model.elapsed = Date().timeIntervalSince(started)
+                model.elapsed = now
                 if before != (Int(model.elapsed) >= 600), panel.isVisible { layout() }  // 10:00 is a digit wider
             }
             tick()   // fresh levels and time from the first frame, not the last session's
             timer = Timer.every(1.0 / 30) { _ in tick() }
+            timer?.tolerance = 0.005
         }
         // Recording around the notch has ended: the island goes back into the notch while the capsule
         // drops out from under it, instead of one swapping for the other.
@@ -496,7 +518,8 @@ final class PillWindow {
         guard drag == nil else { return }
         let mouse = NSEvent.mouseLocation
         // While shown, stay on the same screen; a new pill goes where the pointer is.
-        let screen = chosen ?? (panel.isVisible ? panel.screen : nil) ?? NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main!
+        let screen = chosen ?? (panel.isVisible ? panel.screen : nil) ?? NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
+        guard let screen else { return }   // no display attached (a closed laptop, say)
         var position = demoPosition ?? Settings.shared.pillPosition
         let place = Settings.shared.pillPlace
         if position == .moved && place == nil { position = .top }
@@ -543,6 +566,6 @@ private func movedFrame(_ place: CGPoint, size: CGSize, on screen: NSScreen) -> 
 
 private extension PillModel.Mode {
     var isAlert: Bool {
-        switch self { case .message, .progress: true; default: false }
+        switch self { case .message, .hint, .progress: true; default: false }
     }
 }

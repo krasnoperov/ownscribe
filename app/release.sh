@@ -1,5 +1,6 @@
 #!/bin/zsh
-# Build, sign with Developer ID, notarize and staple Ownscribe, then zip it for a GitHub release.
+# Build, sign with Developer ID, notarize and staple Ownscribe, then package it for a GitHub release:
+# a disk image to drag into Applications (the usual way to install a Mac app) and a zip.
 # Once per Mac:
 #   Developer ID key + certificate (a .p12 exported from the old Mac) in a dedicated keychain:
 #     KP=$(openssl rand -hex 24); KC=~/Library/Keychains/ownscribe-signing.keychain-db
@@ -14,6 +15,7 @@ cd "${0:A:h}"
 VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Resources/Info.plist)
 APP=build/Ownscribe.app
 ZIP=build/Ownscribe-$VERSION.zip
+DMG=build/Ownscribe-$VERSION.dmg
 
 security find-identity -v -p codesigning | grep -q "Developer ID Application" \
   || { echo "No Developer ID Application certificate in the keychain"; exit 1; }
@@ -27,5 +29,21 @@ xcrun stapler staple "$APP"
 rm -f "$ZIP"
 ditto -c -k --keepParent "$APP" "$ZIP"   # zip again so the download carries the stapled ticket
 spctl --assess --type execute --verbose "$APP"
-shasum -a 256 "$ZIP"
-echo "ready: $ZIP  (gh release create v$VERSION $ZIP)"
+
+# The disk image: the app beside a link to Applications. Signed and notarized itself, so Gatekeeper
+# checks it once on open, offline too thanks to the stapled ticket.
+STAGE=$(mktemp -d)
+ditto "$APP" "$STAGE/Ownscribe.app"
+ln -s /Applications "$STAGE/Applications"
+rm -f "$DMG"
+hdiutil create -volname Ownscribe -srcfolder "$STAGE" -fs HFS+ -format ULFO -ov "$DMG" >/dev/null
+rm -rf "$STAGE"
+codesign --sign "Developer ID Application" --timestamp "$DMG"
+xcrun notarytool submit "$DMG" --keychain-profile ownscribe --wait
+xcrun stapler staple "$DMG"
+spctl --assess --type open --context context:primary-signature --verbose "$DMG"
+
+shasum -a 256 "$DMG" "$ZIP"
+echo "ready: $DMG $ZIP"
+echo "  cp $DMG build/Ownscribe.dmg; cp $ZIP build/Ownscribe.zip"
+echo "  gh release create v$VERSION $DMG $ZIP build/Ownscribe.dmg build/Ownscribe.zip"

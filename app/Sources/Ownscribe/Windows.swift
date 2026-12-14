@@ -26,10 +26,12 @@ struct SettingsView: View {
                 row("Shortcut") {
                     Menu {
                         Picker("Shortcut", selection: $settings.trigger) {
-                            ForEach(TriggerKey.allCases) { Text($0.title).tag($0) }
+                            ForEach(TriggerKey.allCases) { key in
+                                Text(key.isChord || axOK ? key.title : "\(key.title) (needs Accessibility)").tag(key)
+                            }
                         }
                         .pickerStyle(.inline)
-                    } label: { KeyCaps(trigger: settings.trigger) }
+                    } label: { KeyCaps(trigger: settings.activeTrigger) }
                     .menuStyle(.button).buttonStyle(.plain).fixedSize()
                 }
                 VStack(alignment: .leading, spacing: 6) {
@@ -89,6 +91,7 @@ struct SettingsView: View {
         .onReceive(poll) { _ in
             micOK = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
             axOK = Paster.isTrusted(prompt: false)
+            if axOK != status.autoPaste { status.autoPaste = axOK }
             installed = Set(ModelID.allCases.filter(ModelStore.isInstalled))
             memory = AppStatus.memoryFootprint
         }
@@ -130,10 +133,8 @@ struct SettingsView: View {
     private var permissions: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !axOK {
-                banner("Allow Accessibility so Ownscribe can see the shortcut and paste.") {
-                    _ = Paster.isTrusted(prompt: true)
-                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
-                }
+                banner("Dictation works now: press ⌘V to paste. To paste by itself and use any shortcut, allow Ownscribe in Accessibility.",
+                       button: "Allow…", warning: false) { Permissions.requestAccessibility() }
             }
             if !micOK {
                 banner("Allow the microphone.") {
@@ -220,15 +221,16 @@ struct SettingsView: View {
         .overlay(alignment: .bottom) { if divider { Divider().opacity(0.6) } }
     }
 
-    private func banner(_ text: String, fix: @escaping () -> Void) -> some View {
+    /// A missing permission. `warning: false` for one that only makes things nicer.
+    private func banner(_ text: String, button: String = "Open Settings", warning: Bool = true, fix: @escaping () -> Void) -> some View {
         HStack(spacing: 10) {
-            Circle().fill(Brand.coral).frame(width: 6, height: 6)
+            Circle().fill(warning ? Brand.coral : Color.secondary).frame(width: 6, height: 6)
             Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
             Spacer()
-            Button("Open Settings", action: fix).controlSize(.small)
+            Button(button, action: fix).controlSize(.small)
         }
         .padding(12)
-        .background(Brand.coral.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .background((warning ? Brand.coral : Color.secondary).opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
         .transition(Self.bannerFade)
     }
 

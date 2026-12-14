@@ -24,5 +24,9 @@
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Ownscribe records your voice while the trigger key is held and transcribes it on this Mac.</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
 </dict>
 </plist>

@@ -61,10 +61,15 @@ final class Settings: ObservableObject {
 }
 
 extension Settings {
+    /// The shortcut in use: one made of a modifier alone needs Accessibility, ⌥ Space works without.
+    var activeTrigger: TriggerKey { AppStatus.shared.autoPaste ? trigger : .optionSpace }
+
     /// One line that says how to dictate with the current key and mode.
-    var hint: String {
-        let k = trigger.symbol
-        return switch (mode, trigger.isChord) {
+    var hint: String { hint(for: activeTrigger) }
+
+    func hint(for key: TriggerKey) -> String {
+        let k = key.symbol
+        return switch (mode, key.isChord) {
         case (.hold, _): "Hold \(k) and speak, release to paste"
         case (.toggle, true): "Press \(k) to start, again or Return to paste"
         case (.toggle, false): "Double-tap \(k) to start, tap again or Return to paste"
@@ -84,6 +89,8 @@ final class AppStatus: ObservableObject {
     /// nil once the model is ready.
     @Published var loading: String?
     @Published var fraction: Double?
+    /// Accessibility is on: the text is pasted by itself, and any shortcut can start dictation.
+    @Published var autoPaste = Paster.isTrusted(prompt: false)
 
     /// What this app takes in memory now, as Activity Monitor counts it. The model's weights sit mostly
     /// with the Neural Engine and Core ML, so they are only partly in this number.
@@ -149,5 +156,18 @@ enum AppPaths {
         let old = root.deletingLastPathComponent().appendingPathComponent("Glagol", isDirectory: true)
         guard fm.fileExists(atPath: old.path), !fm.fileExists(atPath: root.path) else { return }
         try? fm.moveItem(at: old, to: root)
+    }
+}
+
+/// First steps, told once each in the pill: how to start, and, without Accessibility, how to paste.
+enum Onboarding {
+    private static let d = UserDefaults.standard
+    /// Someone has dictated at least once: they know the shortcut.
+    static var done: Bool { d.bool(forKey: "dictatedOnce") }
+    static func dictated() { d.set(true, forKey: "dictatedOnce") }
+    /// True the first time only: the long "press ⌘V" note, after that a short one.
+    static func showPasteHint() -> Bool {
+        defer { d.set(true, forKey: "pasteHintShown") }
+        return !d.bool(forKey: "pasteHintShown")
     }
 }

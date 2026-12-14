@@ -98,7 +98,7 @@ final class Recorder {
     func start(onLive: @escaping () -> Void, onError: @escaping (Error) -> Void) {
         guard !isRecording else { return }
         isRecording = true
-        lock.withLock { samples.removeAll(keepingCapacity: true); levels.removeAll() }
+        lock.withLock { samples = []; levels.removeAll() }   // not keepingCapacity: one long session would pin its peak
         queue.async { [self] in
             do { try begin(onLive: onLive) } catch {
                 engine.inputNode.removeTap(onBus: 0)
@@ -145,7 +145,18 @@ final class Recorder {
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()
         }
-        return lock.withLock { samples }
+        return lock.withLock { defer { samples = [] }; return samples }
+    }
+
+    /// Stops capture and throws the audio away, without waiting: called from the keyboard tap,
+    /// where waiting on a microphone still starting would hold up the user's key press.
+    func discard() {
+        guard isRecording else { return }
+        isRecording = false
+        queue.async { [self] in
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+        }
     }
 
     var count: Int { lock.withLock { samples.count } }

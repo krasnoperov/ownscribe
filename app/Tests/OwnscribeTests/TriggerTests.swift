@@ -241,13 +241,12 @@ struct KeyTapTests {
 struct HintTests {
     @Test func everyKeyAndModeHasAHint() {
         let settings = Settings.shared
-        let (k, m) = (settings.trigger, settings.mode)
-        defer { settings.trigger = k; settings.mode = m }
+        let m = settings.mode
+        defer { settings.mode = m }
         for key in TriggerKey.allCases {
             for mode in DictationMode.allCases {
-                settings.trigger = key
                 settings.mode = mode
-                #expect(settings.hint.contains(key.symbol))
+                #expect(settings.hint(for: key).contains(key.symbol))
             }
         }
     }
