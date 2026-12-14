@@ -9,7 +9,7 @@ enum CLI {
         // CLI: Ownscribe --install-model [--source DIR]   (DIR = folder with the official files, skips the download)
         if args.contains("--install-model") {
             let source = args.firstIndex(of: "--source").map { URL(fileURLWithPath: args[$0 + 1]) }
-            let installer = try ModelStore.makeInstaller()
+            let installer = try GigaAMModel.makeInstaller()
             let t = Date()
             var last = ""
             let done = DispatchSemaphore(value: 0)
@@ -40,7 +40,7 @@ enum CLI {
             var t = Date()
             let model = args.firstIndex(of: "--model").flatMap { ModelID(rawValue: args[$0 + 1]) } ?? .parakeet
             let tr: SpeechEngine = model == .gigaam
-                ? try Transcriber(modelDir: try ModelStore.gigaamDirectory(), computeUnits: units)
+                ? try Transcriber(modelDir: try GigaAMModel.modelFiles(), computeUnits: units)
                 : try runBlocking { try await ParakeetEngine.load { what, _ in print(what) } }
             print(String(format: "load %.2fs", Date().timeIntervalSince(t)))
             for f in files {
@@ -48,7 +48,7 @@ enum CLI {
                 t = Date()
                 let text = try tr.transcribe(audio)
                 print(String(format: "%@ %.1fs audio -> %.0f ms\n  %@", (f as NSString).lastPathComponent,
-                             Double(audio.count) / 16000, Date().timeIntervalSince(t) * 1000, text))
+                             Double(audio.count) / Double(Transcriber.sampleRate), Date().timeIntervalSince(t) * 1000, text))
             }
             exit(0)
         }

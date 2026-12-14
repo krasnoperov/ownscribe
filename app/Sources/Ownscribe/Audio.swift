@@ -94,7 +94,7 @@ final class Recorder {
     private let lock = NSLock()
     private var samples: [Float] = []
     private var levels: [Float] = []
-    private let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
+    private let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(Transcriber.sampleRate), channels: 1, interleaved: false)!
     /// Main thread only.
     private(set) var isRecording = false
     /// Main thread only: bumps on every start, so a late failure of an earlier start leaves a later one alone.
@@ -251,11 +251,11 @@ final class Recorder {
 /// Decode any audio file to 16 kHz mono Float32 (used by the `--transcribe` CLI mode).
 func loadAudioFile(_ url: URL) throws -> [Float] {
     let file = try AVAudioFile(forReading: url)
-    let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
+    let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(Transcriber.sampleRate), channels: 1, interleaved: false)!
     let src = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))!
     try file.read(into: src)
     let converter = AVAudioConverter(from: file.processingFormat, to: target)!
-    let capacity = AVAudioFrameCount(Double(file.length) * 16_000 / file.processingFormat.sampleRate) + 1024
+    let capacity = AVAudioFrameCount(Double(file.length) * Double(Transcriber.sampleRate) / file.processingFormat.sampleRate) + 1024
     let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity)!
     var fed = false
     var error: NSError?
@@ -283,7 +283,7 @@ enum RecordingArchive {
         let base = dir.appendingPathComponent(f.string(from: Date()))
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
+            let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(Transcriber.sampleRate), channels: 1, interleaved: false)!
             let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))!
             buffer.frameLength = buffer.frameCapacity
             samples.withUnsafeBufferPointer { buffer.floatChannelData![0].update(from: $0.baseAddress!, count: samples.count) }
