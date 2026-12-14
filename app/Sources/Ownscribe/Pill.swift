@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import os
 
 /// What the floating pill shows.
 @MainActor
@@ -366,6 +367,10 @@ struct PillButton: ButtonStyle {
 }
 
 /// A panel that may cover the menu bar: AppKit would otherwise push it below.
+enum Log {
+    static let pill = Logger(subsystem: "me.krasnoperov.ownscribe", category: "pill")
+}
+
 private final class EdgePanel: NSPanel {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
@@ -389,24 +394,15 @@ final class PillWindow {
     /// Set by --demo-pill: the position to use, ignoring (and not touching) the user's settings.
     var demoPosition: PillPosition?
     private var drag: (mouse: NSPoint, origin: NSPoint)?
-    private let panel: NSPanel
+    private var panel: NSPanel
+    private var checkWork: DispatchWorkItem?
     private var timer: Timer?
     private var hideWork: DispatchWorkItem?
     private var shrinkWork: DispatchWorkItem?
 
     init() {
-        panel = EdgePanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false   // the capsule draws its own soft shadow
-        panel.level = .statusBar   // above the menu bar
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.hidesOnDeactivate = false
-        panel.isMovable = false
-        let host = NSHostingView(rootView: PillRoot(model: model))
-        host.sizingOptions = [.intrinsicContentSize]
-        panel.contentView = host
-        model.onDrag = { [weak self] ended in self?.dragged(ended: ended) }
+        panel = PillWindow.makePanel()
+        attach()
         // A display plugged in or out, or its resolution changed: a long hands-free pill follows.
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -414,6 +410,53 @@ final class PillWindow {
                 self.layout()
             }
         }
+    }
+
+    private static func makePanel() -> NSPanel {
+        let panel = EdgePanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false   // the capsule draws its own soft shadow
+        panel.level = .statusBar   // above the menu bar
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        panel.hidesOnDeactivate = false
+        panel.isMovable = false
+        return panel
+    }
+
+    private func attach() {
+        let host = NSHostingView(rootView: PillRoot(model: model))
+        host.sizingOptions = [.intrinsicContentSize]
+        panel.contentView = host
+        model.onDrag = { [weak self] ended in self?.dragged(ended: ended) }
+    }
+
+    /// Whether the window server really has the pill on screen, not only whether AppKit thinks so.
+    private var onScreen: Bool {
+        guard panel.windowNumber > 0,
+              let info = CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(panel.windowNumber)) as? [[String: Any]],
+              let mine = info.first(where: { ($0[kCGWindowNumber as String] as? Int) == panel.windowNumber })
+        else { return false }
+        return mine[kCGWindowIsOnscreen as String] as? Bool ?? false
+    }
+
+    /// After a long run the panel has been seen to stop reaching the screen (ordered front, yet never drawn)
+    /// until the app restarted. A moment after showing, check; if it isn't there, log it and build a new panel.
+    private func checkShown() {
+        checkWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.model.mode != .hidden, self.drag == nil, !self.onScreen else { return }
+            let old = self.panel
+            Log.pill.error("pill not on screen: visible \(old.isVisible), frame \(NSStringFromRect(old.frame)), window \(old.windowNumber), occlusion \(old.occlusionState.rawValue), screen \(old.screen.map { NSStringFromRect($0.frame) } ?? "none"), on active space \(old.isOnActiveSpace); rebuilding")
+            old.orderOut(nil)
+            old.contentView = nil
+            self.panel = PillWindow.makePanel()
+            self.attach()
+            self.layout()
+            self.panel.orderFrontRegardless()
+        }
+        checkWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
     }
 
     /// Follow the pointer; on release remember the spot (as fractions of the screen) and restyle there.
@@ -473,6 +516,7 @@ final class PillWindow {
         guard Settings.shared.showPill || mode.isAlert || demoPosition != nil else { panel.orderOut(nil); return }
         layout()
         panel.orderFrontRegardless()
+        checkShown()
         if leavingIsland {
             if let island { retract(island, from: islandFrame) }
             DispatchQueue.main.async { [weak self] in
@@ -535,6 +579,8 @@ final class PillWindow {
         timer?.invalidate()
         shrinkWork?.cancel()
         model.tucked = false
+        checkWork?.cancel()
+        drag = nil   // a drag cut short by hiding must not keep the next pill from being placed
         model.mode = .hidden
         panel.orderOut(nil)
     }
