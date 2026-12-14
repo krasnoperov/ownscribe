@@ -2,67 +2,59 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<!-- A MacBook screen, 1920×1080: hold ⌥ Space in Claude Code, speak, release, the text is pasted.
+<!-- A screen, 1920×1080, kept close and still: hold ⌥ Space in Claude Code, speak, release, the text
+     is pasted. The terminal fills the width, so its text reads large with no zoom; the pill sits in its
+     bottom place, just under the prompt the text goes to.
      window.render(t) draws the frame at t seconds; window.LEVELS (one per 1/30 s) drives the wave. -->
 <style>
-  :root { --notch-w: 236px; --bar-h: 44px; --coral: #ff6f59; }
+  :root { --coral: #ff6f59; }
   * { box-sizing: border-box; margin: 0; }
   html, body { width: 1920px; height: 1080px; overflow: hidden; }
   body {
-    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    font: 22px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
     background: radial-gradient(120% 90% at 20% 10%, #dfe9e4 0%, #b9cec5 45%, #7f9f93 100%);
     -webkit-font-smoothing: antialiased;
   }
-  /* menu bar */
-  .menubar {
-    position: absolute; inset: 0 0 auto 0; height: var(--bar-h);
-    background: rgba(255,255,255,.55); backdrop-filter: blur(20px);
-    display: flex; align-items: center; justify-content: space-between; padding: 0 22px;
-    font-size: 16px; color: #1d1d1f;
-  }
-  .menubar .left, .menubar .right { display: flex; gap: 26px; align-items: center; }
-  .menubar .left b { font-weight: 700; }
-  .mark { width: 28px; height: 18px; }
-  .notch {
-    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
-    width: var(--notch-w); height: var(--bar-h); background: #000;
-    border-radius: 0 0 16px 16px; z-index: 5;
-  }
-  /* the island around the notch */
-  .island {
-    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
-    height: var(--bar-h); background: #000; z-index: 4; overflow: hidden;
-    border-radius: 0 0 18px 18px; color: rgba(255,255,255,.9);
-  }
-  .island .row { position: absolute; top: 0; height: var(--bar-h); display: flex; align-items: center; gap: 9px; }
-  .island .lead { left: 22px; }
-  .island .trail { right: 18px; gap: 8px; font-size: 15px; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.6); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--coral); }
-  .bars { display: flex; align-items: center; gap: 3px; height: 26px; }
-  .bars i { display: block; width: 2px; border-radius: 1px; background: rgba(255,255,255,.62); }
-  .btn { width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.1); display: grid; place-items: center; }
-  .btn svg { width: 9px; height: 9px; }
-  .island .below {
-    position: absolute; left: 0; right: 0; top: var(--bar-h); height: 34px;
-    display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px;
-    color: rgba(255,255,255,.85); white-space: nowrap;
-  }
-  .spinner { width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); border-top-color: rgba(255,255,255,.85); }
   /* the terminal, running Claude Code (its real screen, captured with tmux: see make-video.sh) */
   .window {
     --bg: #1e1e1e; --fg: #e8e8e8;
-    position: absolute; left: 50%; top: 200px; transform: translateX(-50%);
-    border-radius: 14px; overflow: hidden; background: var(--bg);
+    position: absolute; left: 50%; top: 170px; transform: translateX(-50%);
+    border-radius: 16px; overflow: hidden; background: var(--bg);
     box-shadow: 0 30px 80px rgba(20,40,32,.4), 0 0 0 1px rgba(0,0,0,.35);
   }
-  .titlebar { height: 46px; display: flex; align-items: center; gap: 9px; padding: 0 18px; background: #2b2b2b; border-bottom: 1px solid #111; }
-  .titlebar i { width: 13px; height: 13px; border-radius: 50%; display: block; }
-  .titlebar .title { flex: 1; text-align: center; margin-right: 66px; color: #a6a6a6; font-size: 14px; font-weight: 500; }
+  .titlebar { height: 50px; display: flex; align-items: center; gap: 10px; padding: 0 20px; background: #2b2b2b; border-bottom: 1px solid #111; }
+  .titlebar i { width: 14px; height: 14px; border-radius: 50%; display: block; }
+  .titlebar .title { flex: 1; text-align: center; margin-right: 72px; color: #a6a6a6; font-size: 17px; font-weight: 500; }
   #term {
-    margin: 0; padding: 16px 22px 20px; color: var(--fg);
-    font: 21px/1.17 "SF Mono", Menlo, monospace; white-space: pre;
+    margin: 0; padding: 16px 26px 20px; color: var(--fg);
+    font: 33px/1.17 "SF Mono", Menlo, monospace; white-space: pre;
   }
-  /* keys */
+  /* the pill, in its bottom place: just under where the text goes */
+  .pill {
+    position: absolute; left: 50%; top: 860px; transform: translate(-50%, -50%);
+    height: 54px; border-radius: 27px; overflow: hidden; white-space: nowrap;
+    background: rgba(246,246,246,.97); color: #3a3a3a;
+    box-shadow: 0 14px 34px rgba(20,40,32,.22), 0 0 0 1px rgba(0,0,0,.08);
+  }
+  .pill .row { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 12px 0 26px; gap: 16px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--coral); flex: none; }
+  .bars { display: flex; align-items: center; gap: 4px; height: 34px; }
+  .bars i { display: block; width: 3px; border-radius: 1.5px; background: #8a8a8a; }
+  .time { color: #8a8a8a; font-variant-numeric: tabular-nums; font-size: 23px; margin-left: 4px; }
+  .btn { width: 38px; height: 38px; border-radius: 50%; background: #e6e6e6; display: grid; place-items: center; flex: none; }
+  .btn svg { width: 14px; height: 14px; }
+  .pill .center { justify-content: center; padding: 0 30px; gap: 14px; font-size: 23px; }
+  .spinner { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid rgba(0,0,0,.12); border-top-color: rgba(0,0,0,.45); }
+  .check { color: #8a8a8a; }
+  /* the keys being held */
+  .keys { position: absolute; left: 60px; top: 860px; transform: translateY(-50%); display: flex; gap: 12px; }
+  .key {
+    height: 60px; min-width: 60px; padding: 0 20px; border-radius: 12px; background: #fdfdfc; color: #1d1d1f;
+    display: grid; place-items: center; font-size: 24px; font-weight: 500;
+    box-shadow: 0 5px 0 #b9c4bf, 0 8px 18px rgba(20,40,32,.25);
+  }
+  .key.space { min-width: 220px; font-size: 19px; }
+  .key.down { transform: translateY(4px); box-shadow: 0 1px 0 #b9c4bf, 0 3px 8px rgba(20,40,32,.25); background: #eef3f1; }
   .endcard {
     position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center;
     background: #f9faf9; color: #1d2a26; opacity: 0;
@@ -71,98 +63,84 @@
   .endcard h1 { font-size: 84px; font-weight: 700; letter-spacing: -.035em; }
   .endcard p { font-size: 32px; color: #5d6b66; margin-top: 6px; }
   .endcard span { font-size: 24px; color: #224942; margin-top: 30px; font-weight: 500; }
-  #cam { position: absolute; inset: 0; transform-origin: 960px 0; }
-  .keys { z-index: 10; position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%); display: flex; gap: 14px; }
-  .key {
-    height: 64px; min-width: 64px; padding: 0 22px; border-radius: 12px; background: #fdfdfc; color: #1d1d1f;
-    display: grid; place-items: center; font-size: 24px; font-weight: 500;
-    box-shadow: 0 5px 0 #b9c4bf, 0 8px 18px rgba(20,40,32,.25);
-  }
-  .key.space { min-width: 260px; font-size: 19px; }
-  .key.down { transform: translateY(4px); box-shadow: 0 1px 0 #b9c4bf, 0 3px 8px rgba(20,40,32,.25); background: #eef3f1; }
 </style>
 </head>
 <body>
-<div id="cam">
-  <div class="menubar">
-    <div class="left"><b>Terminal</b><span>Shell</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span></div>
-    <div class="right">
-      <svg class="mark" viewBox="0 0 25 16"><g fill="#1d1d1f"><rect x="4" y="6.5" width="1.2" height="3" rx=".6"/><rect x="6.4" y="4.5" width="1.2" height="7" rx=".6"/><rect x="8.8" y="2" width="1.2" height="12" rx=".6"/><rect x="11.2" y="4" width="1.2" height="8" rx=".6"/><rect x="13.6" y="6" width="1.2" height="4" rx=".6"/><rect x="16" y="7" width="1.2" height="2" rx=".6"/><rect x="19.4" y="2.5" width="1" height="11"/><rect x="17.9" y="12.5" width="4" height="1"/><rect x="17.9" y="2.5" width="4" height="1"/></g></svg>
-      <span>Sun 13 Dec</span><span>22:58</span>
-    </div>
-  </div>
-  <div class="island" id="island">
-    <div class="row lead" id="lead"><span class="dot" id="dot"></span><span class="bars" id="bars"></span></div>
-    <div class="row trail" id="trail"><span id="time">0:00</span>
-      <span class="btn"><svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg></span>
-      <span class="btn"><svg viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7" rx="1.2" fill="#fff"/></svg></span>
-    </div>
-    <div class="below" id="below"></div>
-  </div>
-  <div class="notch"></div>
-
-  <div class="window">
-    <div class="titlebar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span class="title">ownscribe — claude — 92×12</span></div>
+  <div class="window" id="window">
+    <div class="titlebar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span class="title">ownscribe — claude</span></div>
     <pre id="term"></pre>
   </div>
+  <div class="pill" id="pill">
+    <div class="row" id="rec">
+      <span class="dot" id="dot"></span><span class="bars" id="bars"></span><span class="time" id="time">0:00</span>
+      <span class="btn"><svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6" stroke="#333" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+      <span class="btn"><svg viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7" rx="1.2" fill="#333"/></svg></span>
+    </div>
+    <div class="row center" id="work"><span class="spinner" id="spin"></span>Transcribing…</div>
+    <div class="row center" id="done"><span class="check">✓</span><span id="said"></span></div>
   </div>
-
+  <div class="keys" id="keys"><span class="key" id="k1">⌥</span><span class="key space" id="k2">Space</span></div>
+<div class="endcard" id="endcard">
+  <img src="../../public/icon-1024.png" alt="">
+  <h1>Ownscribe</h1>
+  <p>Push-to-talk dictation for Mac</p>
+  <span>ownscribe.krasnoperov.me</span>
 </div>
-  <div class="endcard" id="endcard">
-    <img src="../../public/icon-1024.png" alt="">
-    <h1>Ownscribe</h1>
-    <p>Push-to-talk dictation for Mac</p>
-    <span>ownscribe.krasnoperov.me</span>
-  </div>
-  <div class="keys"><span class="key" id="k1">⌥</span><span class="key space" id="k2">Space</span></div>
 
 <script>
 const TEXT = window.TEXT || "Make the recording pill follow the notch on MacBook keep it small on external displays and run the tests.";
 const LEVELS = window.LEVELS || [];
 // Timeline, seconds
-const PRESS = 1.0, VOICE = 1.25, VOICE_LEN = LEVELS.length / 30, RELEASE = VOICE + VOICE_LEN + 0.15;
-const PASTE = RELEASE + 0.3, DONE_END = PASTE + 1.6;
-const END_CARD = DONE_END + 2.4;
+const PRESS = 1.2, VOICE = 1.45, VOICE_LEN = LEVELS.length / 30, RELEASE = VOICE + VOICE_LEN + 0.15;
+const PASTE = RELEASE + 0.35, HIDE = PASTE + 1.8;
+const END_CARD = PASTE + 3.4;
 window.DURATION = END_CARD + 3.2;
-const NOTCH = 236, SIDE = 118, OPEN = NOTCH + 2 * SIDE;
-const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : 1 - Math.pow(1 - x, 3);
-const bars = document.getElementById('bars');
-for (let i = 0; i < 12; i++) bars.appendChild(document.createElement('i'));
+const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const lerp = (a, b, k) => a + (b - a) * k;
 const $ = id => document.getElementById(id);
+const N = 34;
+for (let i = 0; i < N; i++) $('bars').appendChild(document.createElement('i'));
+$('said').textContent = TEXT.length > 40 ? TEXT.slice(0, 38).trimEnd() + '…' : TEXT;
+const WIDTH = {rec: 0, work: 0, done: 0};
+
+let measured = false;
 
 window.render = t => {
-  // camera: lean in on the pill while you speak, back out for the paste
-  const zoom = 1 + 0.35 * ease((t - PRESS - 0.1) / 0.6) * (1 - ease((t - RELEASE - 0.2) / 0.6));
-  $('cam').style.transform = `scale(${zoom})`;
+  if (!measured) {   // each state's natural width, for the pill to grow and shrink between them
+    for (const k of Object.keys(WIDTH)) {
+      const el = $(k); el.style.position = 'static'; el.style.display = 'inline-flex';
+      WIDTH[k] = el.getBoundingClientRect().width; el.style.position = ''; el.style.display = '';
+    }
+    measured = true;
+  }
   const card = ease((t - END_CARD) / 0.5);
   $('endcard').style.opacity = card;
   $('endcard').style.transform = `scale(${1.03 - 0.03 * card})`;
-  document.querySelector('.keys').style.opacity = 1 - card;
   const down = t >= PRESS && t < RELEASE;
   $('k1').classList.toggle('down', down);
   $('k2').classList.toggle('down', down);
-  // island: opens out of the notch on press, drops a row for the result, folds back in
-  const open = ease((t - PRESS) / 0.22) * (1 - ease((t - DONE_END) / 0.25));
-  const below = ease((t - RELEASE) / 0.18) * (1 - ease((t - DONE_END + 0.1) / 0.2));
-  const isl = $('island');
-  isl.style.width = (NOTCH + (OPEN - NOTCH) * open) + 'px';
-  isl.style.height = (44 + 34 * below) + 'px';
-  isl.style.opacity = open > 0.01 ? 1 : 0;
-  const rec = t < RELEASE;
-  $('lead').style.opacity = $('trail').style.opacity = rec ? ease((t - PRESS - 0.1) / 0.12) : 1 - ease((t - RELEASE) / 0.12);
-  $('dot').style.background = t < VOICE ? `rgba(255,255,255,${0.35 + 0.3 * Math.abs(Math.sin(t * 5))})` : 'var(--coral)';
+
+  // pill: appears on the press, Transcribing… on release, the text once pasted, then goes
+  const shown = ease((t - PRESS) / 0.2) * (1 - ease((t - HIDE) / 0.3));
+  const state = t < RELEASE ? 'rec' : t < PASTE ? 'work' : 'done';
+  const prev = t < PASTE ? 'rec' : 'work', since = t < PASTE ? RELEASE : PASTE;
+  const sw = state === 'rec' ? 1 : ease((t - since) / 0.22);
+  const pill = $('pill');
+  pill.style.width = lerp(WIDTH[prev], WIDTH[state], sw) + 'px';
+  pill.style.opacity = shown;
+  pill.style.transform = `translate(-50%, -50%) scale(${0.92 + 0.08 * shown})`;
+  for (const k of ['rec', 'work', 'done']) $(k).style.opacity = k === state ? sw : k === prev && state !== 'rec' ? 1 - sw : 0;
+  $('spin').style.transform = `rotate(${t * 720}deg)`;
+  $('dot').style.opacity = t < VOICE ? 0.4 + 0.3 * Math.abs(Math.sin(t * 5)) : 1;
   const frame = Math.floor((t - VOICE) * 30);
-  [...bars.children].forEach((b, i) => {
-    const k = frame - (11 - i);
+  [...$('bars').children].forEach((bar, i) => {
+    const k = frame - (N - 1 - i) * 2;
     const v = k >= 0 && k < LEVELS.length ? LEVELS[k] : 0;
-    b.style.height = (3 + Math.min(1, Math.pow(v, 0.6) * 1.15) * 24) + 'px';
+    bar.style.height = (3 + Math.min(1, Math.pow(v, 0.6) * 1.15) * 31) + 'px';
   });
   const secs = Math.max(0, Math.floor(t - PRESS));
   $('time').textContent = `0:${String(Math.min(secs, 59)).padStart(2, '0')}`;
-  const b = $('below');
-  if (t < PASTE) b.innerHTML = '<span class="spinner" style="transform:rotate(' + (t * 720) + 'deg)"></span>Transcribing…';
-  else b.innerHTML = '<span style="opacity:.6">✓</span>' + TEXT.slice(0, 34) + '…';
-  b.style.opacity = t >= RELEASE ? 1 : 0;
+
   // the terminal: Claude Code's prompt, empty, then with the pasted text
   const term = window.TERM || {empty: '', pasted: ''};
   const html = t >= PASTE ? term.pasted : term.empty;

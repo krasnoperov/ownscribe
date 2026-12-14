@@ -67,8 +67,8 @@ try {
   await writeFile(work + '/frames.txt', String(frames));
 } finally { chrome.kill(); }
 JS
-# The voice starts at VOICE (1.25 s) in scene.html.
-ffmpeg -loglevel error -y -framerate 30 -i "$work/f%05d.png" -itsoffset 1.25 -i "$work/voice.wav" \
+# The voice starts at VOICE (1.45 s) in scene.html.
+ffmpeg -loglevel error -y -framerate 30 -i "$work/f%05d.png" -itsoffset 1.45 -i "$work/voice.wav" \
   -map 0:v -map 1:a -c:v libx264 -pix_fmt yuv420p -profile:v high -crf 18 -r 30 \
   -c:a aac -b:a 256k -ar 48000 -af apad -shortest -movflags +faststart "$out"
 echo "wrote $out"
