@@ -63,16 +63,20 @@ enum ModelID: String, CaseIterable, Identifiable {
 enum ModelStore {
     typealias Progress = (String, Double?) -> Void
 
+    /// The recipe is ~80 KB of JSON and does not change while the app runs: decode it once, so
+    /// Settings can check what is installed with a file-exists call.
+    private static let gigaam = Result { try makeInstaller() }
+
     static func isInstalled(_ id: ModelID) -> Bool {
         switch id {
-        case .gigaam: (try? makeInstaller().isInstalled) ?? false
+        case .gigaam: (try? gigaam.get().isInstalled) ?? false
         case .parakeet: ParakeetEngine.isInstalled
         }
     }
 
     static func directory(_ id: ModelID) throws -> URL {
         switch id {
-        case .gigaam: try makeInstaller().installDir.deletingLastPathComponent()
+        case .gigaam: try gigaam.get().installDir.deletingLastPathComponent()
         case .parakeet: ParakeetEngine.directory
         }
     }
@@ -106,7 +110,7 @@ enum ModelStore {
         let engine: SpeechEngine
         switch id {
         case .gigaam:
-            let installer = try makeInstaller()
+            let installer = try gigaam.get()
             if !installer.isInstalled { try await installer.install(progress: progress) }
             progress(ModelStore.preparing, nil)
             let dir = try modelDirectory()
@@ -129,7 +133,7 @@ enum ModelStore {
 /// Parakeet Ultra through FluidAudio (Core ML; encoder on the Neural Engine).
 final class ParakeetEngine: SpeechEngine {
     static let version = AsrModelVersion.ultra
-    static var directory: URL { AsrModels.defaultCacheDirectory(for: version) }
+    static let directory = AsrModels.defaultCacheDirectory(for: version)
     static var isInstalled: Bool { AsrModels.modelsExist(at: directory, version: version) }
 
     private let manager: AsrManager

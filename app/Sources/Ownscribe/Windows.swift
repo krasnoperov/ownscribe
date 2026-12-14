@@ -11,9 +11,12 @@ struct SettingsView: View {
     @State private var installed: Set<ModelID> = Set(ModelID.allCases.filter(ModelStore.isInstalled))
     @State private var removeError: String?
     @State private var more = false
-    @State private var memory = AppStatus.memoryFootprint
+    @State private var memory = AppStatus.memoryFootprint.bytes   // as shown: changes far less often than the bytes
     @State private var sizes: [ModelID: Int64] = [:]
-    private let poll = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    /// Permissions granted in System Settings should show up within a second.
+    private let poll = Timer.publish(every: 1, tolerance: 0.3, on: .main, in: .common).autoconnect()
+    /// Memory and models installed elsewhere (the CLI) can wait.
+    private let slowPoll = Timer.publish(every: 5, tolerance: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -88,15 +91,27 @@ struct SettingsView: View {
         .fixedSize(horizontal: false, vertical: true)
         .animation(.easeInOut(duration: 0.2), value: micOK)   // banners slide in step with the window
         .animation(.easeInOut(duration: 0.2), value: axOK)
+        // Assign only what changed, so an idle window does not redraw every tick.
         .onReceive(poll) { _ in
-            micOK = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
-            axOK = Paster.isTrusted(prompt: false)
-            if axOK != status.autoPaste { status.autoPaste = axOK }
-            installed = Set(ModelID.allCases.filter(ModelStore.isInstalled))
-            memory = AppStatus.memoryFootprint
+            let mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+            if mic != micOK { micOK = mic }
+            let ax = Paster.isTrusted(prompt: false)
+            if ax != axOK { axOK = ax }
+            if ax != status.autoPaste { status.autoPaste = ax }
+        }
+        .onReceive(slowPoll) { _ in
+            refreshInstalled()
+            let m = AppStatus.memoryFootprint.bytes
+            if m != memory { memory = m }
         }
         .onAppear { refreshSizes() }
+        .onChange(of: status.loading) { refreshInstalled() }   // a download started here has finished
         .onChange(of: installed) { refreshSizes() }
+    }
+
+    private func refreshInstalled() {
+        let now = Set(ModelID.allCases.filter(ModelStore.isInstalled))
+        if now != installed { installed = now }
     }
 
     private func refreshSizes() {
@@ -122,7 +137,7 @@ struct SettingsView: View {
                             .lineLimit(1).truncationMode(.tail).help(loading)
                     }
                 } else {
-                    Text("\(settings.model.title) · ready · ≈\(memory.bytes) in memory").font(.caption).foregroundStyle(.secondary)
+                    Text("\(settings.model.title) · ready · ≈\(memory) in memory").font(.caption).foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
             }
@@ -194,7 +209,7 @@ struct SettingsView: View {
                     if have {
                         Button("Delete") {
                             do { try ModelStore.remove(id); removeError = nil } catch { removeError = error.localizedDescription }
-                            installed = Set(ModelID.allCases.filter(ModelStore.isInstalled))
+                            refreshInstalled()
                         }
                         .controlSize(.small)
                     }
