@@ -185,6 +185,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             self?.finish()
         }
+        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
+            self?.finish()
+        }
         // Dictation works from the first launch: ⌥ Space needs no permission, and without Accessibility
         // the text waits on the clipboard. Accessibility is asked for once it is worth something.
         if !(Paster.isTrusted(prompt: false) && keys.start()) {
@@ -202,6 +205,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Load (installing first if needed) the model chosen in Settings. Re-run when the choice changes.
     private func reloadModel() {
+        // A model chosen mid-dictation: drop the dictation rather than leave the microphone running.
+        if phase != .idle && phase != .loading { cancel(silent: true) }
         loadTask?.cancel()
         engine = nil
         loadError = nil
@@ -262,7 +267,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         AppStatus.shared.autoPaste = true
         if phase == .idle || phase == .loading {
             hotKey.stop()
-            keys.start()
+            if !keys.start() { hotKey.start() }   // never left with no shortcut at all
         } else {
             // Not under a recording that the hot key started: its release must still arrive.
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.accessibilityGranted() }
@@ -332,17 +337,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                       autoHide: loadError == nil ? 4 : 6)
             return
         }
+        // Denied, macOS hands over silence: say why instead of an empty "Cancelled".
+        let mic = AVCaptureDevice.authorizationStatus(for: .audio)
+        if mic == .denied || mic == .restricted {
+            pill.show(.message("Ownscribe can’t hear you. Allow the microphone in System Settings → Privacy & Security → Microphone."), autoHide: 6)
+            return
+        }
         session += 1
         consumed = 0
         phase = .holding
         micLive = false
         announced = false
+        startedAt = Date()   // until the first sound: a slow microphone must not look like a 20-minute session
         let s = session
         // ⌥ Space is never accidental: show the pill at once, while the microphone wakes up.
         // A bare modifier waits for the tap length, so ordinary ⌥ presses don't flash it.
         if Settings.shared.activeTrigger.isChord { pill.show(.starting) }
         // A microphone that never delivers sound must not leave a grey pill on screen.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+        // Bluetooth headsets can take a few seconds to switch to their microphone.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
             guard let self, self.session == s, !self.micLive, self.phase != .idle else { return }
             self.cancel(silent: true)
             self.pill.show(.message("The microphone didn’t start. Check it in the menu bar under Microphone."), autoHide: 5)
@@ -508,8 +521,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         job = nil
         switch result {
         case .success(let text):
+            let g = promise.generation
             if text.isEmpty {
-                DispatchQueue.main.async { self.promise.restore() }
+                DispatchQueue.main.async { self.promise.restore(of: g) }
                 pill.show(.cancelled, autoHide: 0.8)
                 return nil
             }
@@ -518,7 +532,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Onboarding.dictated()
             if pasted {
                 // Pasted through the promise: the user's own clipboard comes back once the app has the text.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.promise.restore() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.promise.restore(of: g) }
                 pill.show(.done(text), autoHide: 1.4)
             } else if Paster.isTrusted(prompt: false) {
                 if promise.isArmed { promise.restore() }   // Accessibility came on mid-dictation
@@ -535,7 +549,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             return text
         case .failure(let error):
-            DispatchQueue.main.async { self.promise.restore() }
+            let g = promise.generation
+            DispatchQueue.main.async { self.promise.restore(of: g) }
             pill.show(.message("Recognition failed: \(error.localizedDescription)"), autoHide: 4)
             return nil
         }
@@ -550,7 +565,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let s = session - 1
         asr.async { [weak self] in self?.partials[s] = nil }
         // Not from inside a paste request (finishForPaste): the clipboard is being read just then.
-        DispatchQueue.main.async { [weak self] in self?.promise.restore() }
+        let g = promise.generation
+        DispatchQueue.main.async { [weak self] in self?.promise.restore(of: g) }
         phase = .idle
         if silent { pill.hide() } else { play("Funk"); pill.show(.cancelled, autoHide: 0.8) }
     }

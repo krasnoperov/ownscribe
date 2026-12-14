@@ -34,6 +34,16 @@ enum Microphones {
 
     static func device(uid: String) -> Device? { all().first { $0.uid == uid } }
 
+    /// The system's default input, without walking every device.
+    static var defaultInputID: AudioDeviceID? {
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
+                                              mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var id = AudioDeviceID(0)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &id) == noErr, id != 0 else { return nil }
+        return id
+    }
+
     private static func hasInput(_ id: AudioDeviceID) -> Bool {
         var addr = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreamConfiguration,
                                               mScope: kAudioObjectPropertyScopeInput, mElement: kAudioObjectPropertyElementMain)
@@ -57,6 +67,11 @@ enum Microphones {
 }
 
 /// Microphone capture to 16 kHz mono Float32. The engine runs only while recording.
+enum RecorderError: LocalizedError {
+    case noInput
+    var errorDescription: String? { "no microphone is available" }
+}
+
 final class Recorder {
     private let engine = AVAudioEngine()
     private let lock = NSLock()
@@ -65,6 +80,10 @@ final class Recorder {
     private let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
     /// Main thread only.
     private(set) var isRecording = false
+    /// Main thread only: bumps on every start, so a late failure of an earlier start leaves a later one alone.
+    private var generation = 0
+    /// Device changes come in bursts (Bluetooth): only the latest one restarts the input. Behind `lock`.
+    private var restarts = 0
 
     /// Engine work runs here, off the main thread: starting the input takes about half a second.
     private let queue = DispatchQueue(label: "ownscribe.audio", qos: .userInteractive)
@@ -88,9 +107,9 @@ final class Recorder {
         // on any such change. Pick the new input up and keep recording into the same buffer.
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
             guard let self else { return }
+            let mine = self.lock.withLock { self.restarts += 1; return self.restarts }
             self.queue.async {
-                guard self.running else { return }
-                self.engine.inputNode.removeTap(onBus: 0)
+                guard self.running, mine == self.lock.withLock({ self.restarts }) else { return }
                 do { try self.begin(uid: self.runningUID, onLive: nil) } catch {
                     DispatchQueue.main.async { self.onLost() }
                 }
@@ -103,15 +122,20 @@ final class Recorder {
     func start(onLive: @escaping () -> Void, onError: @escaping (Error) -> Void) {
         guard !isRecording else { return }
         isRecording = true
+        generation += 1
+        let gen = generation
         lock.withLock { samples = []; levels.removeAll() }   // not keepingCapacity: one long session would pin its peak
         let uid = preferredUID   // read here: the property belongs to the main thread
         queue.async { [self] in
             running = true
             runningUID = uid
             do { try begin(uid: uid, onLive: onLive) } catch {
-                running = false
-                engine.inputNode.removeTap(onBus: 0)
-                DispatchQueue.main.async { self.isRecording = false; onError(error) }
+                stopEngine()
+                DispatchQueue.main.async {
+                    guard self.generation == gen else { return }   // a later start owns the flag now
+                    self.isRecording = false
+                    onError(error)
+                }
             }
         }
     }
@@ -119,9 +143,13 @@ final class Recorder {
     /// On `queue`: tap the current input and run the engine.
     private func begin(uid: String?, onLive: (() -> Void)?) throws {
         let input = engine.inputNode
-        // A microphone chosen in the menu. Left alone otherwise (the engine follows the system default),
-        // and only switched when it differs: switching restarts the engine through a configuration change.
-        if let uid, var id = Microphones.device(uid: uid)?.id, let unit = input.audioUnit {
+        input.removeTap(onBus: 0)   // a tap left by a start that failed late: installing over it raises
+        // The microphone chosen in the menu, else the system's default now. The engine lives as long as
+        // the app and keeps the last device it was given, so it is set each time: back to the default
+        // too, and away from a device that was unplugged. Only when it differs, as switching restarts
+        // the engine through a configuration change.
+        let wanted = uid.flatMap(Microphones.device(uid:))?.id ?? Microphones.defaultInputID
+        if var id = wanted, let unit = input.audioUnit {
             var current = AudioDeviceID(0)
             var size = UInt32(MemoryLayout<AudioDeviceID>.size)
             AudioUnitGetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &current, &size)
@@ -131,6 +159,8 @@ final class Recorder {
             }
         }
         let format = input.outputFormat(forBus: 0)
+        // A device gone mid-switch reports 0 Hz: installing a tap with that format raises, which Swift can't catch.
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw RecorderError.noInput }
         // Captured by this tap alone: a restart builds a new one for the new tap, so nothing is shared.
         let converter = AVAudioConverter(from: format, to: target)
         if let onLive { lock.withLock { pendingLive = onLive } }
@@ -146,29 +176,25 @@ final class Recorder {
         try engine.start()
     }
 
-    /// Stops capture and returns everything recorded since `start`. Waits for a start still in progress,
-    /// so the microphone is never left running.
+    /// Stops capture and returns everything recorded since `start`. Doesn't wait: the audio is already
+    /// in the buffer, and the engine stops on `queue` after any start or restart still in progress
+    /// (a Bluetooth microphone can take seconds), so the microphone is never left running.
     func stop() -> [Float] {
         guard isRecording else { return [] }
         isRecording = false
-        queue.sync {
-            running = false
-            engine.inputNode.removeTap(onBus: 0)
-            engine.stop()
-        }
-        return lock.withLock { defer { samples = [] }; return samples }
+        let all = lock.withLock { defer { samples = [] }; return samples }
+        queue.async { [self] in stopEngine() }
+        return all
     }
 
-    /// Stops capture and throws the audio away, without waiting: called from the keyboard tap,
-    /// where waiting on a microphone still starting would hold up the user's key press.
-    func discard() {
-        guard isRecording else { return }
-        isRecording = false
-        queue.async { [self] in
-            running = false
-            engine.inputNode.removeTap(onBus: 0)
-            engine.stop()
-        }
+    /// Stops capture and throws the audio away.
+    func discard() { _ = stop() }
+
+    /// On `queue`.
+    private func stopEngine() {
+        running = false
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
     }
 
     var count: Int { lock.withLock { samples.count } }

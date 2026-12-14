@@ -342,10 +342,13 @@ final class ClipboardPromise: NSObject, NSPasteboardItemDataProvider {
     private var onPaste: (() -> String?)?
     private var saved: [NSPasteboardItem] = []
     private var owned = -1   // the clipboard's change count while the promise is on it
+    /// Bumps on every arm: a restore meant for one dictation must not undo the next one's promise.
+    private(set) var generation = 0
 
     var isArmed: Bool { owned == NSPasteboard.general.changeCount }
 
     func arm(_ onPaste: @escaping () -> String?) {
+        generation += 1
         let pb = NSPasteboard.general
         saved = Paster.snapshot()
         let item = NSPasteboardItem()
@@ -359,13 +362,17 @@ final class ClipboardPromise: NSObject, NSPasteboardItemDataProvider {
     }
 
     func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {
-        guard let onPaste else { return }
+        // Only a paste ends the dictation. Something else reading the clipboard (a clipboard tool, another
+        // device's Universal Clipboard) gets nothing, and the promise stays for the real ⌘V.
+        guard let onPaste, NSEvent.modifierFlags.contains(.command) else { return }
         self.onPaste = nil
         if let text = onPaste() { item.setString(text, forType: type) }
     }
 
     /// Puts the previous clipboard back, if the promise (or the text it became) is still there.
-    func restore() {
+    /// `of` names the dictation it is for; a later one has armed a promise of its own.
+    func restore(of gen: Int? = nil) {
+        if let gen, gen != generation { return }
         onPaste = nil
         defer { owned = -1; saved = [] }
         guard isArmed else { return }
