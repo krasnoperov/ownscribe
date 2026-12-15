@@ -229,13 +229,15 @@ struct PillView: View {
     static let bars = 28
     static let shadowRoom: CGFloat = 24
     static let compactShadowRoom: CGFloat = 12
+    static func height(_ compact: Bool) -> CGFloat { compact ? 26 : 34 }
+    static func button(_ compact: Bool) -> CGFloat { compact ? 16 : 20 }
 
     var body: some View {
         HStack(spacing: 10) {
           Group {
             if model.mode.isRecording {
                 RecordingLead(model: model, bars: compact ? 14 : Self.bars, tallest: compact ? 13 : 19)
-                RecordingTrail(model: model, button: compact ? 16 : 20)
+                RecordingTrail(model: model, button: Self.button(compact))
             } else {
                 PillStatus(mode: model.mode)
             }
@@ -244,8 +246,10 @@ struct PillView: View {
         }
         .font(.system(size: compact ? 11.5 : 12.5, weight: .regular))
         .controlSize(compact ? .mini : .regular)
-        .padding(.horizontal, compact ? 11 : 16)
-        .frame(minHeight: compact ? 26 : 34)
+        .padding(.leading, compact ? 11 : 16)
+        // Ending in the round buttons: as much room after the last as above and below it.
+        .padding(.trailing, model.mode.isRecording ? (Self.height(compact) - Self.button(compact)) / 2 : (compact ? 11 : 16))
+        .frame(minHeight: Self.height(compact))
         .foregroundStyle(.primary.opacity(0.85))
         // Readable on any background: glass, a light inner hairline (lifts it off dark),
         // a dark outer hairline (edges it on white), and a wide soft shadow.
