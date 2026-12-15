@@ -247,8 +247,9 @@ struct PillView: View {
         .font(.system(size: compact ? 11.5 : 12.5, weight: .regular))
         .controlSize(compact ? .mini : .regular)
         .padding(.leading, compact ? 11 : 16)
-        // Ending in the round buttons: as much room after the last as above and below it.
-        .padding(.trailing, model.mode.isRecording ? (Self.height(compact) - Self.button(compact)) / 2 : (compact ? 11 : 16))
+        // Ending in a round button: the room above and below it, plus a little. Exactly concentric with the
+        // capsule's end the button looks pressed into it; a circle against a curve wants slightly more air.
+        .padding(.trailing, model.mode.isRecording ? (Self.height(compact) - Self.button(compact)) / 2 + (compact ? 2 : 3) : (compact ? 11 : 16))
         .frame(minHeight: Self.height(compact))
         .foregroundStyle(.primary.opacity(0.85))
         // Readable on any background: glass, a light inner hairline (lifts it off dark),
