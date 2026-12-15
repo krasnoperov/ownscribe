@@ -30,7 +30,7 @@ private final class FakeEngine: SpeechEngine {
     /// If set, each recognition waits for it: the test decides when an answer comes.
     let gate: DispatchSemaphore?
     init(_ replies: [Result<String, Error>], gate: DispatchSemaphore? = nil) { self.replies = replies; self.gate = gate }
-    func transcribe(_ samples: [Float]) throws -> String {
+    func transcribe(_ samples: [Float], glossary: Glossary) throws -> String {
         gate?.wait()
         let n = calls.withLock { n in defer { n += 1 }; return n }
         return try replies[min(n, replies.count - 1)].get()

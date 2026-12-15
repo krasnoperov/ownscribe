@@ -1,14 +1,17 @@
 import Accelerate
 import CoreML
 import Foundation
+import Synchronization
 
 /// GigaAM-v4 RNN-T (e2e head): Core ML mel + encoder, greedy RNN-T decoding on the CPU.
 /// Unchecked only because Core ML's `MLModel` isn't marked Sendable: everything here is a `let` set
-/// up in `init`, and a `Recognizer` calls one transcription at a time.
+/// up in `init` (the glossary bias behind a Mutex), and a `Recognizer` calls one transcription at a time.
 final class Transcriber: @unchecked Sendable {
     static let sampleRate = 16_000
     /// Longest piece the encoder accepts: 3000 mel frames.
     static let maxChunkSamples = 3000 * 160 + 160
+    /// OWNSCRIBE_TRACE_BIAS=1: print each token the glossary changed (for --transcribe).
+    static let traceBias = ProcessInfo.processInfo.environment["OWNSCRIBE_TRACE_BIAS"] != nil
 
     private struct Config: Decodable {
         let blank: Int
@@ -40,6 +43,8 @@ final class Transcriber: @unchecked Sendable {
     private let weights: [Float]
     private let w: [String: Int]  // tensor name -> offset in `weights`
     private let tensorSize: [String: Int]
+    /// The bias for the glossary last used, built again when it changes.
+    private let bias = Mutex<(glossary: Glossary, bias: GlossaryBias?)>((.empty, nil))
 
     init(modelDir: URL, computeUnits: MLComputeUnits = .cpuAndNeuralEngine) throws {
         let melConfig = MLModelConfiguration()
@@ -89,16 +94,20 @@ final class Transcriber: @unchecked Sendable {
     }
 
     /// Transcribe 16 kHz mono float samples. Audio longer than ~30 s is split at quiet points.
-    func transcribe(_ samples: [Float]) throws -> String {
+    func transcribe(_ samples: [Float], glossary: Glossary) throws -> String {
+        let bias = bias.withLock { cached in
+            if cached.glossary != glossary { cached = (glossary, GlossaryBias(glossary: glossary, vocab: vocab)) }
+            return cached.bias
+        }
         var parts: [String] = []
         for chunk in Self.split(samples) where chunk.count >= 1600 {
-            let text = try transcribeChunk(chunk)
+            let text = try transcribeChunk(chunk, bias: bias)
             if !text.isEmpty { parts.append(text) }
         }
         return parts.joined(separator: " ")
     }
 
-    private func transcribeChunk(_ samples: [Float]) throws -> String {
+    private func transcribeChunk(_ samples: [Float], bias: GlossaryBias?) throws -> String {
         // 1. log-mel [1, 64, F]
         let audio = try MLMultiArray(shape: [1, NSNumber(value: samples.count)], dataType: .float32)
         samples.withUnsafeBufferPointer { src in
@@ -146,10 +155,10 @@ final class Transcriber: @unchecked Sendable {
         }
 
         // 3. greedy RNN-T
-        return detokenize(decode(enc, frames: n, dim: dim))
+        return detokenize(decode(enc, frames: n, dim: dim, bias: bias))
     }
 
-    private func decode(_ enc: [Float], frames n: Int, dim: Int) -> [Int] {
+    private func decode(_ enc: [Float], frames n: Int, dim: Int, bias: GlossaryBias?) -> [Int] {
         let H = cfg.hidden, V = vocab.count + 1, blank = cfg.blank
         var h = [Float](repeating: 0, count: H), c = h
         var gates = [Float](repeating: 0, count: 4 * H)
@@ -158,6 +167,9 @@ final class Transcriber: @unchecked Sendable {
         var logits = [Float](repeating: 0, count: V)
         var nh = h, nc = c
         var out: [Int] = []
+        // Glossary: the lowercased text emitted so far (as much as a match needs), and what it favours.
+        var tail: [Unicode.Scalar] = []
+        var favour = bias?.step(after: tail)
 
         weights.withUnsafeBufferPointer { W in
             let base = W.baseAddress!
@@ -196,11 +208,20 @@ final class Transcriber: @unchecked Sendable {
                 var best: Float = 0
                 var k: vDSP_Length = 0
                 vDSP_maxvi(logits, 1, &best, &k, vDSP_Length(V))
+                if let favour, let id = logits.withUnsafeBufferPointer({ favour.pick(plain: Int(k), blank: blank, logits: $0) }) {
+                    if Self.traceBias { print("bias: \(Int(k) == blank ? "<blank>" : vocab[Int(k)]) -> \(vocab[id]) (\(logits[Int(k)]) vs \(logits[id]))") }
+                    k = vDSP_Length(id)
+                }
                 if Int(k) == blank {
                     t += 1; symbols = 0
                     continue
                 }
                 out.append(Int(k))
+                if let bias {
+                    tail += bias.piece(Int(k))
+                    if tail.count > bias.tailLength { tail.removeFirst(tail.count - bias.tailLength) }
+                    favour = bias.step(after: tail)
+                }
                 h = nh; c = nc
                 step(Int(k))
                 symbols += 1

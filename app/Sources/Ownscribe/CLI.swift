@@ -30,6 +30,7 @@ enum CLI {
 
 
         // CLI: Ownscribe --transcribe a.wav b.wav ...   [--model gigaam|parakeet] [--units ane|gpu|cpu]
+        //      [--glossary FILE | --no-glossary]   (default: the app's glossary.txt)
         if let i = args.firstIndex(of: "--transcribe") {
             var units = MLComputeUnits.cpuAndNeuralEngine
             if let u = args.firstIndex(of: "--units"), u + 1 < args.count {
@@ -42,10 +43,14 @@ enum CLI {
                 ? try Transcriber(modelDir: try GigaAMModel.modelFiles(), computeUnits: units)
                 : try runBlocking { try await ParakeetEngine.load { what, _ in print(what) } }
             print(String(format: "load %.2fs", Date().timeIntervalSince(t)))
+            let glossary = args.contains("--no-glossary") ? .empty
+                : args.firstIndex(of: "--glossary").map { GlossaryFile(url: URL(fileURLWithPath: args[$0 + 1])).current() }
+                ?? GlossaryFile.shared.current()
+            print("glossary: \(glossary.terms.count) terms")
             for f in files {
                 let audio = try loadAudioFile(URL(fileURLWithPath: f))
                 t = Date()
-                let text = try tr.transcribe(audio)
+                let text = glossary.apply(to: try tr.transcribe(audio, glossary: glossary))
                 print(String(format: "%@ %.1fs audio -> %.0f ms\n  %@", (f as NSString).lastPathComponent,
                              Double(audio.count) / Double(Transcriber.sampleRate), Date().timeIntervalSince(t) * 1000, text))
             }

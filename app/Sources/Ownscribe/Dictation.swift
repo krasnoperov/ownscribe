@@ -26,7 +26,10 @@ final class Recognizer: Sendable {
 
     /// Recognises after everything asked for before; `done` runs on the recognizer's queue.
     func recognise(_ audio: [Float], then done: @escaping @Sendable (Result<String, Error>) -> Void) {
-        queue.async { [engine] in done(Result { try engine.transcribe(audio) }) }
+        queue.async { [engine] in
+            let glossary = GlossaryFile.shared.current()
+            done(Result { glossary.apply(to: try engine.transcribe(audio, glossary: glossary)) })
+        }
     }
 }
 

@@ -6,7 +6,8 @@ import Synchronization
 /// Anything that turns 16 kHz mono samples into text. Called on one serial background queue (a
 /// `Recognizer`'s), never two calls at once: that is what makes passing one between threads safe.
 protocol SpeechEngine: AnyObject, Sendable {
-    func transcribe(_ samples: [Float]) throws -> String
+    /// `glossary`: terms to steer the decoding toward. The text still goes through `Glossary.apply`.
+    func transcribe(_ samples: [Float], glossary: Glossary) throws -> String
 }
 
 extension Transcriber: SpeechEngine {}
@@ -138,7 +139,7 @@ enum ModelStore {
         // A second of silence takes milliseconds. One that never comes back means Core ML is stuck:
         // better a failed load, with Retry, than "Loading" for good.
         _ = try await background(limit: Timing.warmUpLimit) {
-            try engine.transcribe([Float](repeating: 0, count: Transcriber.sampleRate))
+            try engine.transcribe([Float](repeating: 0, count: Transcriber.sampleRate), glossary: .empty)
         }
         return engine
     }
@@ -171,6 +172,11 @@ final class ParakeetEngine: SpeechEngine {
     static var isInstalled: Bool { AsrModels.modelsExist(at: directory, version: version) }
 
     private let manager: AsrManager
+    /// Per-token bonus for glossary terms. FluidAudio's default, 4.5, changed 3 of 49 of the author's
+    /// dictations for the worse with a 7-term glossary (3.0 still one); 2.0 changed none and kept its fixes.
+    static let glossaryWeight: Float = 2
+    /// The glossary FluidAudio was last given.
+    private let given = Mutex(Glossary.empty)
 
     private init(manager: AsrManager) { self.manager = manager }
 
@@ -187,15 +193,23 @@ final class ParakeetEngine: SpeechEngine {
         return ParakeetEngine(manager: manager)
     }
 
-    func transcribe(_ samples: [Float]) throws -> String {
+    func transcribe(_ samples: [Float], glossary: Glossary) throws -> String {
         // Parakeet wants at least a second of audio; pad short phrases with silence.
         var audio = samples
         if audio.count < Transcriber.sampleRate { audio += [Float](repeating: 0, count: Transcriber.sampleRate - audio.count) }
         let box = Mutex<Result<String, Error>?>(nil)
         let done = DispatchSemaphore(value: 0)
         let manager = self.manager
+        // FluidAudio's own decode-time hotword bias; it takes terms of three letters or more.
+        let terms = given.withLock { given in
+            defer { given = glossary }
+            return given == glossary ? nil : glossary.terms.map {
+                CustomVocabularyTerm(text: $0.text, weight: ParakeetEngine.glossaryWeight, aliases: $0.aliases.isEmpty ? nil : $0.aliases)
+            }
+        }
         Task.detached {
             do {
+                if let terms { await manager.setCustomVocabulary(terms) }
                 var state = TdtDecoderState.make()
                 let r = try await manager.transcribe(audio, decoderState: &state)
                 box.withLock { $0 = .success(r.text.trimmingCharacters(in: .whitespacesAndNewlines)) }

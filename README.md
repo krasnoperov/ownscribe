@@ -33,6 +33,23 @@ Settings keep to five lines: the shortcut (⌥ Space, or right ⌥, right ⌘ or
 
 Sessions are capped at 20 minutes; long ones are recognised in the background as you speak.
 
+### Glossary
+
+Names and jargon the models mishear go in a plain text file, `~/Library/Application Support/Ownscribe/glossary.txt` (Settings → More… → Glossary → Edit… creates it). One term per line, as it should be written; after a colon, the ways it comes out instead:
+
+```
+Ownscribe: OnScribe, OnScripe
+Claude Code: Cloud Code
+Wrangler
+```
+
+Both models are nudged toward the terms while decoding, then the text is written with them: other spellings replaced, capitals restored. The file is read again whenever it changes, so an editor or an agent can tune it between dictations. To see what a term does, keep recordings (`defaults write me.krasnoperov.ownscribe saveRecordings -bool true`) and run them with and without it:
+
+```sh
+Ownscribe --transcribe ~/Library/Application\ Support/Ownscribe/Recordings/*.wav --model gigaam [--no-glossary | --glossary FILE]
+OWNSCRIBE_TRACE_BIAS=1 Ownscribe --transcribe a.wav --model gigaam   # GigaAM: print each token the glossary changed
+```
+
 ## Models
 
 | | Parakeet Ultra (default) | GigaAM-v4 RNN-T |

@@ -172,6 +172,7 @@ struct SettingsView: View {
                     .labelsHidden().pickerStyle(.segmented).controlSize(.small).fixedSize()
                 }
             }
+            row("Glossary") { Button("Edit…") { GlossaryFile.shared.edit() }.controlSize(.small) }
             row("Keep history on this Mac") { Toggle("", isOn: $settings.keepHistory).labelsHidden().toggleStyle(.switch).controlSize(.small) }
             if settings.mode != .hold || !settings.trigger.isChord {
                 row("Tap is shorter than") {
